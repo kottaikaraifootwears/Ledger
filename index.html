@@ -34,11 +34,11 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;b
 </style>
 </head>
 <body>
-<div id="gate" style="position:fixed;inset:0;z-index:10;background:var(--bg);display:flex;flex-direction:column;justify-content:center;padding:30px"><h2>Seller Ledger</h2><div id="gm" class="mu">Connecting… (internet needed the first time)</div><button id="gl">Sign in with Google</button></div>
+<div id="gate" style="position:fixed;inset:0;z-index:10;background:var(--bg);display:flex;flex-direction:column;justify-content:center;padding:30px"><h2>Kottaikarai Ledger</h2><div id="gm" class="mu">Connecting… (internet needed the first time)</div><button id="gl">Sign in with Google</button></div>
 <header><small>Total due to all sellers</small><h1 id="tot">0.00</h1><small id="loan"></small></header>
 <main id="app"></main>
 <nav id="nav"></nav>
-<div id="lock" style="display:none"><h2 id="lt">Seller Ledger</h2><div id="lm" class="mu" style="margin-bottom:10px"></div>
+<div id="lock" style="display:none"><h2 id="lt">Kottaikarai Ledger</h2><div id="lm" class="mu" style="margin-bottom:10px"></div>
 <input id="pw" type="password" inputmode="numeric" maxlength="6" placeholder="PIN" autocomplete="off" style="text-align:center;font-size:22px;letter-spacing:6px">
 <input id="pw2" type="password" inputmode="numeric" maxlength="6" placeholder="Confirm PIN" autocomplete="off" style="display:none;margin-top:10px;text-align:center;font-size:22px;letter-spacing:6px">
 <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto" onchange="var t=this.checked?'text':'password';document.getElementById('pw').type=t;document.getElementById('pw2').type=t">Show PIN</label>
@@ -404,7 +404,7 @@ function showLock(){
   var has=!!S.set.ph;
   $("lock").style.display="flex";$("pw").value="";$("pw2").value="";
   $("lt").textContent=has?"Enter PIN":"Create PIN";
-  $("lm").textContent=has?"Enter your PIN to open Seller Ledger.":"Set a 4 to 6 digit PIN to protect your records. Remember it and keep a backup file.";
+  $("lm").textContent=has?"Enter your PIN to open Kottaikarai Ledger.":"Set a 4 to 6 digit PIN to protect your records. Remember it and keep a backup file.";
   $("pw2").style.display=has?"none":"block";$("lb").textContent=has?"Login":"Save PIN";
 }
 function hideLock(){$("lock").style.display="none";$("pw").value="";$("pw2").value="";render()}
