@@ -446,13 +446,17 @@ import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} f
 import {initializeFirestore,persistentLocalCache,collection,doc,writeBatch,onSnapshot} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 
 // PASTE YOUR FIREBASE CONFIG HERE
-const firebaseConfig = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  appId: ""
-};
 
+const firebaseConfig = {
+  apiKey: "AIzaSyDOjgcuBX3MfiLwkSA4-OCkGYTB7a7gz9A",
+  authDomain: "kottaikarai-footwears-ledger.firebaseapp.com",
+  projectId: "kottaikarai-footwears-ledger",
+  storageBucket: "kottaikarai-footwears-ledger.firebasestorage.app",
+  messagingSenderId: "969633544550",
+  appId: "1:969633544550:web:3eebaa9373b9c5eaa370a7",
+  measurementId: "G-96V5DVZQTW"
+};
+  
 const app=initializeApp(firebaseConfig),auth=getAuth(app);
 const db=initializeFirestore(app,{localCache:persistentLocalCache()});
 const KEYS=['sellers','entries','money','lenders'],el=id=>document.getElementById(id);
