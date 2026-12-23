@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Seller Ledger</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1a73e8">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--tx:#1b1f24;--mu:#6b7280;--ac:#1a73e8;--rd:#d93025;--gr:#188038;--bd:#e3e5e8}
+@media(prefers-color-scheme:dark){:root{--bg:#14161a;--card:#1f2228;--tx:#eceff3;--mu:#9aa3af;--ac:#6ea8ff;--rd:#ff7b72;--gr:#5fd38d;--bd:#2d3139}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--tx);padding-bottom:76px}
+header{background:var(--ac);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 14px}
+header small{opacity:.85}header h1{margin:2px 0 0;font-size:26px}
+main{padding:12px;max-width:640px;margin:auto}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mu{color:var(--mu);font-size:13px}.rd{color:var(--rd)}.gr{color:var(--gr)}.ac{color:var(--ac)}
+label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
+input,select,button,textarea{font:inherit;width:100%;padding:11px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
+button{background:var(--ac);color:#fff;border:0;font-weight:600;margin-top:12px}
+button.sm{width:auto;padding:7px 11px;margin:0;font-size:13px}
+button.alt{background:transparent;color:var(--ac);border:1px solid var(--ac)}
+button.del{background:transparent;color:var(--rd);border:1px solid var(--rd)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{margin:0;border-radius:0;background:transparent;color:var(--mu);border:0;font-size:12px;padding:14px 2px}
+nav button.on{color:var(--ac)}
+.tag{font-size:11px;padding:2px 6px;border-radius:6px;border:1px solid currentColor}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;border-bottom:1px solid var(--bd);text-align:right}td:first-child,th:first-child{text-align:left}
+.scroll{overflow-x:auto}
+#lock{position:fixed;inset:0;background:var(--bg);z-index:9;display:flex;flex-direction:column;justify-content:center;padding:30px}
+</style>
+</head>
+<body>
+<div id="gate" style="position:fixed;inset:0;z-index:10;background:var(--bg);display:flex;flex-direction:column;justify-content:center;padding:30px"><h2>Seller Ledger</h2><div id="gm" class="mu">Connecting… (internet needed the first time)</div><button id="gl">Sign in with Google</button></div>
+<header><small>Total due to all sellers</small><h1 id="tot">0.00</h1><small id="loan"></small></header>
+<main id="app"></main>
+<nav id="nav"></nav>
+<div id="lock" style="display:none"><h2 id="lt">Seller Ledger</h2><div id="lm" class="mu" style="margin-bottom:10px"></div>
+<input id="pw" type="password" inputmode="numeric" maxlength="6" placeholder="PIN" autocomplete="off" style="text-align:center;font-size:22px;letter-spacing:6px">
+<input id="pw2" type="password" inputmode="numeric" maxlength="6" placeholder="Confirm PIN" autocomplete="off" style="display:none;margin-top:10px;text-align:center;font-size:22px;letter-spacing:6px">
+<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto" onchange="var t=this.checked?'text':'password';document.getElementById('pw').type=t;document.getElementById('pw2').type=t">Show PIN</label>
+<button id="lb" onclick="doLock()">Login</button></div>
+<script>
+var KEY="sellerLedgerV1",S={sellers:[],entries:[],set:{cur:"₹",pin:""}},tab="home",sel=null,editId=null,hq="",hs="",ht="",addOpen=false;
+function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+var R={from:today().slice(0,8)+"01",to:today(),s:""};
+try{var raw=localStorage.getItem(KEY);if(raw)S=JSON.parse(raw)}catch(e){}
+S.set=S.set||{cur:"₹",pin:""};S.money=S.money||[];
+function save(){mig();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert("Could not save data")}if(window.cloudPush)cloudPush()}
+var dirty=false;document.addEventListener("input",function(){dirty=true});
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function f2(n){return Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}
+function m(n){return S.set.cur+f2(n)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function sl(id){return S.sellers.find(function(x){return x.id===id})}
+function name(id){var s=sl(id);return s?s.name:"?"}
+function due(id){return S.entries.filter(function(e){return e.seller===id}).reduce(function(a,e){return a+(e.type==="P"?e.amt:-e.amt)},0)}
+function sorted(l){return l.slice().sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.ts-b.ts})}
+function opts(v){return S.sellers.map(function(s){return'<option value="'+s.id+'"'+(s.id===v?" selected":"")+">"+esc(s.name)+"</option>"}).join("")}
+function days(d){return Math.floor((Date.now()-new Date(d+"T00:00:00").getTime())/864e5)}
+// bill-wise pending: payments are applied to the oldest bills first
+function bills(id){
+  var paid=S.entries.filter(function(e){return e.seller===id&&e.type==="Y"}).reduce(function(a,e){return a+e.amt},0);
+  return sorted(S.entries.filter(function(e){return e.seller===id&&e.type==="P"})).map(function(b){var a=Math.min(b.amt,paid);paid-=a;return{e:b,rem:+(b.amt-a).toFixed(2)}});
+}
+function over(s,b){return b.rem>0&&s.credit>0&&days(b.e.date)>s.credit}
+function overAmt(s){return bills(s.id).reduce(function(a,b){return a+(over(s,b)?b.rem:0)},0)}
+
+function render(){
+  dirty=false;
+  document.getElementById("tot").textContent=m(S.sellers.reduce(function(a,s){return a+due(s.id)},0));
+  var T=[["home","Home"],["buy","+ Goods"],["pay","+ Pay"],["money","Money"],["hist","History"],["rep","Reports"],["more","More"]];
+  document.getElementById("nav").innerHTML=T.map(function(t){return'<button class="'+((tab===t[0]||(tab==="ledger"&&t[0]==="home")||(tab==="lender"&&t[0]==="money"))?"on":"")+'" onclick="editId=null;mid=null;go(\''+t[0]+'\')">'+t[1]+"</button>"}).join("");
+  if(tab==="edit"&&!S.entries.some(function(e){return e.id===editId}))tab="home";
+  var ow=S.lenders.reduce(function(a,l){return a+Math.max(owed(l.id),0)},0);
+  document.getElementById("loan").textContent="Borrowed money to repay: "+m(ow);
+  var v={money:vMoney,lender:vLender,home:vHome,buy:function(){return vForm("P")},pay:function(){return vForm("Y")},edit:function(){return vForm(S.entries.find(function(e){return e.id===editId}).type)},hist:vHist,rep:vRep,more:vMore,ledger:vLedger}[tab];
+  document.getElementById("app").innerHTML=v();
+  if(tab==="money")kindShow();
+  if(tab==="hist")fillHist();
+  if(tab==="buy"||tab==="pay"||tab==="edit")hint();
+}
+/* NAVIGATION: phone back button walks back through pages */
+var depth=0,trail=[{n:0,tab:"home"}];
+function snap(){return{n:depth,tab:tab,sel:sel,editId:editId,addOpen:addOpen}}
+function pushNav(){
+  try{history.pushState(Object.assign(snap(),{n:depth+1}),"");depth++;trail.length=depth;trail[depth]=snap()}catch(e){}
+}
+function replNav(){try{history.replaceState(snap(),"");trail[depth]=snap()}catch(e){}}
+function go(t,id,rep){
+  var same=(tab===t&&(!id||sel===id)&&!addOpen&&!rep);
+  tab=t;if(id)sel=id;addOpen=false;
+  if(!same){if(rep)replNav();else pushNav()}
+  render();window.scrollTo(0,0);
+}
+function goBack(){if(depth>0)history.back();else go("home",null,true)}
+function openAdd(){addOpen=true;pushNav();render();setTimeout(function(){var x=document.getElementById("ns");if(x)x.focus()},50)}
+function closeAdd(){if(depth>0&&history.state&&history.state.addOpen)history.back();else{addOpen=false;render()}}
+function afterSave(wasEdit,sid){
+  var pv=trail[depth-1];
+  if(depth>0&&(wasEdit||(pv&&pv.tab==="ledger"&&pv.sel===sid))){editId=null;history.back()}
+  else go("ledger",sid,true);
+}
+window.addEventListener("popstate",function(e){
+  var st=e.state||{n:0,tab:"home"};
+  depth=st.n||0;trail.length=depth+1;trail[depth]=st;
+  tab=st.tab||"home";sel=st.sel||null;editId=st.editId||null;addOpen=!!st.addOpen;
+  render();window.scrollTo(0,0);
+});
+
+/* HOME */
+function vAdd(){
+  return'<div class="card" style="min-height:70vh"><div class="row"><b style="font-size:18px">Add new seller</b><button class="sm alt" onclick="closeAdd()">Cancel</button></div>'
+  +'<label>Name</label><input id="ns" style="padding:14px"><label>Phone (optional)</label><input id="np" type="tel" style="padding:14px">'
+  +'<label>Credit days (optional)</label><input id="nc" type="number" inputmode="numeric" style="padding:14px"><label>Opening due, if any (optional)</label><input id="no" type="number" inputmode="decimal" step="0.01" style="padding:14px">'
+  +'<button style="padding:14px;margin-top:20px" onclick="addSeller()">Save seller</button></div>';
+}
+function vHome(){
+  if(addOpen)return vAdd();
+  var tm=today().slice(0,7),pm=0,pp=0,od=0;
+  S.entries.forEach(function(e){if(e.date.slice(0,7)===tm){if(e.type==="P")pm+=e.amt;else pp+=e.amt}});
+  S.sellers.forEach(function(s){od+=overAmt(s)});
+  var h='<div class="grid"><div class="card"><div class="mu">Goods this month</div><b>'+m(pm)+'</b></div><div class="card"><div class="mu">Paid this month</div><b class="gr">'+m(pp)+'</b></div></div>';
+  if(od>0)h+='<div class="card"><div class="mu">Overdue (past credit days)</div><b class="rd">'+m(od)+"</b></div>";
+  h+='<div class="card" onclick="openAdd()" style="text-align:center;border-style:dashed;border-color:var(--ac);color:var(--ac);cursor:pointer"><b>+ Add new seller</b></div>';
+  S.sellers.slice().sort(function(a,b){return due(b.id)-due(a.id)}).forEach(function(s){
+    var d=due(s.id),o=overAmt(s);
+    h+='<div class="card" onclick="go(\'ledger\',\''+s.id+'\')"><div class="row"><b>'+esc(s.name)+'</b><b class="'+(d>0?"rd":"gr")+'">'+m(d)+'</b></div><div class="mu">'+(d>0?"Due":d<0?"Advance paid":"Settled")+(o>0?' · <span class="rd">Overdue '+m(o)+"</span>":"")+" · tap for ledger</div></div>";
+  });
+  if(!S.sellers.length)h+='<p class="mu">No sellers yet.</p>';
+  return h;
+}
+function addSeller(){
+  var n=document.getElementById("ns").value.trim();if(!n)return;
+  if(S.sellers.some(function(s){return s.name.toLowerCase()===n.toLowerCase()})){alert("Seller already exists");return}
+  var id=uid(),o=parseFloat(document.getElementById("no").value);
+  S.sellers.push({id:id,name:n,phone:document.getElementById("np").value.trim(),credit:parseInt(document.getElementById("nc").value)||0});
+  if(o>0)S.entries.push({id:uid(),ts:Date.now(),type:"P",seller:id,date:today(),ref:"Opening balance",amt:o,note:""});
+  save();closeAdd();
+}
+
+/* ADD / EDIT ENTRY */
+function vForm(t){
+  if(!S.sellers.length)return'<div class="card">Add a seller first (Home tab).</div>';
+  var e=editId?S.entries.find(function(x){return x.id===editId}):null,buy=t==="P",sv=e?e.seller:sel;
+  return'<div class="card"><b>'+(e?"Edit entry":buy?"Goods received":"Payment made")+'</b>'
+  +'<label>Seller</label><select id="f_s" onchange="hint()">'+opts(sv)+"</select><div id='dh' class='mu'></div>"
+  +'<label>'+(buy?"Date received":"Payment date")+'</label><input id="f_d" type="date" value="'+(e?e.date:today())+'">'
+  +'<label>'+(buy?"Bill number":"Reference / mode (optional)")+'</label><input id="f_b" value="'+esc(e?e.ref:"")+'" placeholder="'+(buy?"e.g. INV-1024":"Cash, UPI, cheque no...")+'">'
+  +'<label>Amount</label><input id="f_a" oninput="hint()" type="number" inputmode="decimal" step="0.01" value="'+(e?e.amt:"")+'">'
+  +(buy?"":'<label><b>Paid from</b> (leave blank if all from business cash)</label><label>Own money</label><input class="src" data-k="own" type="number" inputmode="decimal" value="'+((e&&e.src&&e.src.own)||"")+'" oninput="hint()">'
+  +S.lenders.map(function(l){return'<label>Borrowed now from '+esc(l.name)+'</label><input class="src" data-k="'+l.id+'" type="number" inputmode="decimal" value="'+((e&&e.src&&e.src.loans&&e.src.loans[l.id])||"")+'" oninput="hint()">'}).join("")
+  +'<div class="mu" id="sc"></div><button class="alt" onclick="newLender()">+ Add lender</button>')
+  +'<label>Note (optional)</label><input id="f_n" value="'+esc(e?e.note:"")+'">'
+  +'<button onclick="saveEntry(\''+t+'\')">'+(e?"Update":"Save")+"</button>"
+  +(e?'<button class="alt" onclick="goBack()">Cancel</button>':"")+"</div>";
+}
+function hint(){
+  var el=document.getElementById("dh"),s=document.getElementById("f_s");if(!el||!s)return;
+  var d=due(s.value);el.textContent="Current due: "+m(d);
+  var c=document.getElementById("sc");if(c){var x=readSrc(),a=parseFloat(document.getElementById("f_a").value)||0;c.textContent="From business cash: "+m(a-outside({src:x}))}
+}
+function readSrc(){var o={own:0,loans:{}};Array.prototype.forEach.call(document.querySelectorAll(".src"),function(i){var v=parseFloat(i.value);if(!(v>0))return;var k=i.getAttribute("data-k");if(k==="own")o.own=v;else o.loans[k]=v});return o}
+function saveEntry(t){
+  var s=document.getElementById("f_s").value,d=document.getElementById("f_d").value,b=document.getElementById("f_b").value.trim(),
+      a=parseFloat(document.getElementById("f_a").value),n=document.getElementById("f_n").value.trim();
+  if(!d||!(a>0)){alert("Enter a date and a valid amount");return}
+  if(t==="P"&&!b){alert("Enter the bill number");return}
+  if(t==="P"&&S.entries.some(function(e){return e.id!==editId&&e.type==="P"&&e.seller===s&&e.ref.toLowerCase()===b.toLowerCase()})&&!confirm("This bill number already exists for this seller. Save anyway?"))return;
+  if(t==="Y"&&!editId&&a>due(s)&&!confirm("Payment is more than the current due ("+m(due(s))+"). Save as advance?"))return;
+  var src=t==="Y"?readSrc():null;
+  if(src&&outside({src:src})>a+0.001){alert("Sources add up to more than the payment");return}
+  var wasEdit=!!editId;
+  if(editId){var e=S.entries.find(function(x){return x.id===editId});if(!e){alert("Another user deleted this entry");editId=null;go("home");return}e.seller=s;e.date=d;e.ref=b;e.amt=a;e.note=n;e.src=src;editId=null}
+  else S.entries.push({id:uid(),ts:Date.now(),type:t,seller:s,date:d,ref:b,amt:a,note:n,src:src});
+  save();sel=s;afterSave(wasEdit,s);
+}
+function rowHtml(e,bal,showName){
+  var p=e.type==="P";
+  return'<div class="card"><div class="row"><div><span class="tag '+(p?"rd":"gr")+'">'+(p?"GOODS":"PAID")+'</span> <b>'+(showName?esc(name(e.seller))+" · ":"")+e.date+"</b></div>"
+  +'<b class="'+(p?"rd":"gr")+'">'+(p?"+":"−")+m(e.amt)+"</b></div>"
+  +'<div class="mu">'+(e.ref?(p?"Bill: ":"Ref: ")+esc(e.ref):"")+(e.note?" · "+esc(e.note):"")+(p?"":"<br>From: "+esc(srcText(e)))+(e.by?"<br>By: "+esc(e.by):"")+"</div>"
+  +'<div class="row" style="margin-top:6px"><span class="mu">'+(bal!=null?"Balance due: "+m(bal):"")+'</span><span><button class="sm alt" onclick="editId=\''+e.id+'\';go(\'edit\')">Edit</button> <button class="sm del" onclick="delEntry(\''+e.id+'\')">Delete</button></span></div></div>';
+}
+function delEntry(id){if(!confirm("Delete this entry?"))return;S.entries=S.entries.filter(function(e){return e.id!==id});save();render()}
+
+/* LEDGER */
+function vLedger(){
+  var s=sl(sel);if(!s){tab="home";return vHome()}
+  var d=due(s.id),bal=0;
+  var h='<button class="sm alt" onclick="goBack()">← Back</button>'
+  +'<div class="card" style="margin-top:10px"><div class="row"><b style="font-size:18px">'+esc(s.name)+'</b><b class="'+(d>0?"rd":"gr")+'" style="font-size:18px">'+m(d)+'</b></div>'
+  +'<div class="mu">'+(s.phone?'<a class="ac" href="tel:'+esc(s.phone)+'">'+esc(s.phone)+"</a> · ":"")+(s.credit?"Credit "+s.credit+" days":"No credit period set")+"</div>"
+  +'<div class="grid" style="margin-top:10px"><button class="sm" onclick="go(\'buy\',\''+s.id+'\')">+ Goods</button><button class="sm" onclick="go(\'pay\',\''+s.id+'\')">+ Payment</button>'
+  +'<button class="sm alt" onclick="statement(\''+s.id+'\')">Share statement</button><button class="sm alt" onclick="editSeller(\''+s.id+'\')">Edit seller</button></div>'
+  +'<button class="sm del" style="margin-top:10px" onclick="delSeller(\''+s.id+'\')">Delete seller</button></div>';
+  var pend=bills(s.id).filter(function(b){return b.rem>0});
+  if(pend.length){
+    h+='<div class="card"><b>Pending bills</b>';
+    pend.forEach(function(b){h+='<div class="row mu" style="margin-top:6px"><span>'+esc(b.e.ref)+" · "+b.e.date+" ("+days(b.e.date)+"d)"+(over(s,b)?' <span class="rd">OVERDUE</span>':"")+'</span><b class="rd">'+m(b.rem)+"</b></div>"});
+    h+="</div>";
+  }
+  var rows=sorted(S.entries.filter(function(e){return e.seller===s.id})).map(function(e){bal+=e.type==="P"?e.amt:-e.amt;return{e:e,b:bal}});
+  h+='<b>All entries</b><div style="height:8px"></div>';
+  rows.reverse().forEach(function(r){h+=rowHtml(r.e,r.b,false)});
+  if(!rows.length)h+='<p class="mu">No entries yet.</p>';
+  return h;
+}
+function editSeller(id){
+  var s=sl(id),n=prompt("Seller name",s.name);if(n===null)return;n=n.trim();if(!n)return;
+  var p=prompt("Phone",s.phone||"");if(p===null)return;
+  var c=prompt("Credit days (0 for none)",s.credit||0);if(c===null)return;
+  s.name=n;s.phone=p.trim();s.credit=parseInt(c)||0;save();render();
+}
+function delSeller(id){if(!confirm("Delete this seller and ALL their entries?"))return;S.sellers=S.sellers.filter(function(s){return s.id!==id});S.entries=S.entries.filter(function(e){return e.seller!==id});save();goBack()}
+function statement(id){
+  var s=sl(id),t="Statement - "+s.name+"\nAs on "+today()+"\n\n",bal=0;
+  sorted(S.entries.filter(function(e){return e.seller===id})).forEach(function(e){
+    bal+=e.type==="P"?e.amt:-e.amt;
+    t+=e.date+"  "+(e.type==="P"?"Goods  Bill "+e.ref:"Paid   "+(e.ref||""))+"  "+(e.type==="P"?"+":"-")+f2(e.amt)+"  Bal "+f2(bal)+"\n";
+  });
+  t+="\nTotal due: "+m(bal);
+  if(navigator.share){navigator.share({text:t}).catch(function(){})}
+  else if(navigator.clipboard){navigator.clipboard.writeText(t).then(function(){alert("Statement copied")})}
+  else prompt("Copy statement",t);
+}
+
+/* HISTORY + SEARCH */
+function vHist(){
+  return'<div class="card"><label>Search bill no, note, seller or amount</label><input id="hq" value="'+esc(hq)+'" oninput="hq=this.value;fillHist()">'
+  +'<div class="grid"><div><label>Seller</label><select onchange="hs=this.value;fillHist()"><option value="">All</option>'+opts(hs)+'</select></div>'
+  +'<div><label>Type</label><select onchange="ht=this.value;fillHist()"><option value="">All</option><option value="P"'+(ht==="P"?" selected":"")+'>Goods</option><option value="Y"'+(ht==="Y"?" selected":"")+'>Payments</option></select></div></div></div><div id="hl"></div>';
+}
+function fillHist(){
+  var q=hq.toLowerCase(),l=sorted(S.entries.filter(function(e){
+    if(hs&&e.seller!==hs)return false;if(ht&&e.type!==ht)return false;
+    if(!q)return true;
+    return(name(e.seller)+" "+e.ref+" "+e.note+" "+e.amt).toLowerCase().indexOf(q)>-1;
+  })).reverse(),h="";
+  l.forEach(function(e){h+=rowHtml(e,null,true)});
+  document.getElementById("hl").innerHTML=h||'<p class="mu">No matching entries.</p>';
+}
+
+/* MONEY: lenders, income, outgoings, cash check */
+var KN={I:"Sales / income",E:"Expense",B:"Borrowed",R:"Loan repaid",C:"Own money put in",W:"Owner took out",D:"Donation",K:"Cash counted"},CATS=["Snacks / tea","Travel","Rent","Bills","Salary / wages","Supplies","Other"],mid=null,mk="I",mf="",ml="";
+function lender(id){return S.lenders.find(function(l){return l.id===id})}
+function lname(id){var l=lender(id);return l?l.name:"?"}
+function findLender(n){return S.lenders.find(function(l){return l.name.toLowerCase()===n.toLowerCase()})}
+function mig(){S.lenders=S.lenders||[];S.money=S.money||[];S.money.forEach(function(e){if((e.kind==="B"||e.kind==="R")&&!e.lid){var n=e.who||"Unknown",l=findLender(n);if(!l){l={id:uid(),name:n};S.lenders.push(l)}e.lid=l.id}})}
+function newLender(){var n=(prompt("Lender name")||"").trim();if(!n)return;if(findLender(n)){alert("Lender already exists");return}S.lenders.push({id:uid(),name:n});save();render()}
+function delLender(id){if(ltx(id).length){alert("This lender has entries. Delete those first.");return}if(!confirm("Delete lender?"))return;S.lenders=S.lenders.filter(function(l){return l.id!==id});ml="";save();goBack()}
+// borrowings include seller payments a lender funded directly
+function ltx(id){var t=[];S.money.forEach(function(e){if(e.lid===id)t.push({date:e.date,ts:e.ts,amt:e.kind==="B"?e.amt:-e.amt,txt:KN[e.kind]+(e.note?" · "+e.note:"")})});
+  S.entries.forEach(function(e){var a=e.src&&e.src.loans&&e.src.loans[id];if(a)t.push({date:e.date,ts:e.ts,amt:a,txt:"Borrowed to pay "+name(e.seller)})});return sorted(t)}
+function owed(id){return +ltx(id).reduce(function(a,x){return a+x.amt},0).toFixed(2)}
+function outside(e){var x=e.src||{},l=x.loans||{};return(x.own||0)+Object.keys(l).reduce(function(a,k){return a+l[k]},0)}
+function srcText(e){var x=e.src||{},l=x.loans||{},c=+(e.amt-outside(e)).toFixed(2),t=[];if(c>0)t.push("Business cash "+m(c));if(x.own)t.push("Own money "+m(x.own));Object.keys(l).forEach(function(k){t.push(lname(k)+" "+m(l[k]))});return t.join(", ")}
+// cash in the business; a cash count records the gap, then restarts from the counted figure
+function cashBook(){
+  var all=S.money.concat(S.entries.filter(function(e){return e.type==="Y"})),run=0,counted=false,gaps={};
+  sorted(all).forEach(function(e){
+    if(e.type==="Y")run-=e.amt-outside(e);
+    else if(e.kind==="K"){if(counted)gaps[e.id]={date:e.date,v:+(e.amt-run).toFixed(2)};counted=true;run=e.amt}
+    else if("IBC".indexOf(e.kind)>-1)run+=e.amt;
+    else if(!e.own)run-=e.amt;
+  });
+  return{cash:+run.toFixed(2),gaps:gaps,counted:counted};
+}
+function vMoney(){
+  var e=mid?S.money.find(function(x){return x.id===mid}):null,k=mk,c=cashBook();
+  var h='<div class="card"><div class="mu">Expected cash in business</div><b class="'+(c.cash<0?"rd":"gr")+'">'+m(c.cash)+'</b>'+(c.counted?"":'<div class="mu">Add a “Cash counted” entry to set your starting cash.</div>')+'</div>'
+  +'<div class="card"><b>Lenders</b>'+S.lenders.map(function(l){return'<div class="row" style="margin-top:10px;cursor:pointer" onclick="go(\'lender\',\''+l.id+'\')"><span class="ac">'+esc(l.name)+' ›</span><b>'+m(owed(l.id))+'</b></div>'}).join("")+'<button class="alt" onclick="newLender()">+ Add lender</button></div>'
+  +'<div class="card"><b>'+(e?"Edit entry":"Add money entry")+'</b><label>Type</label><select id="m_k" onchange="mk=this.value;kindShow()">'+Object.keys(KN).map(function(x){return'<option value="'+x+'"'+(x===k?" selected":"")+'>'+KN[x]+'</option>'}).join("")+'</select>'
+  +'<label>Date</label><input id="m_d" type="date" value="'+(e?e.date:today())+'">'
+  +'<div id="w_l"><label>Lender</label><select id="m_l"><option value="">Choose</option>'+S.lenders.map(function(l){return'<option value="'+l.id+'"'+((e?e.lid:ml)===l.id?" selected":"")+'>'+esc(l.name)+'</option>'}).join("")+'</select></div>'
+  +'<div id="w_c"><label>Category</label><select id="m_c">'+CATS.map(function(x){return'<option'+(e&&e.cat===x?" selected":"")+'>'+x+'</option>'}).join("")+'</select></div>'
+  +'<div id="w_w"><label>Given to / details</label><input id="m_w" value="'+esc(e?e.who:"")+'"></div>'
+  +'<div id="w_f"><label>Paid from</label><select id="m_f"><option value="">Business cash</option><option value="1"'+(e&&e.own?" selected":"")+'>Own money</option></select></div>'
+  +'<label>Amount</label><input id="m_a" type="number" inputmode="decimal" step="0.01" value="'+(e?e.amt:"")+'">'
+  +'<label>Note (optional)</label><input id="m_n" value="'+esc(e?e.note:"")+'">'
+  +'<button onclick="saveMoney()">'+(e?"Update":"Save")+'</button>'+(e?'<button class="alt" onclick="mid=null;render()">Cancel</button>':"")+'</div>'
+  +'<label>Show</label><select onchange="mf=this.value;render()" style="margin-bottom:10px"><option value="">All entries</option>'+Object.keys(KN).map(function(x){return'<option value="'+x+'"'+(x===mf?" selected":"")+'>'+KN[x]+'</option>'}).join("")+'</select>';
+  sorted(S.money.filter(function(x){return!mf||x.kind===mf})).reverse().forEach(function(x){
+    var g=c.gaps[x.id];
+    h+='<div class="card"><div class="row"><div><span class="tag mu">'+KN[x.kind]+'</span> <b>'+x.date+'</b></div><b>'+m(x.amt)+'</b></div>'
+    +'<div class="mu">'+[x.lid?lname(x.lid):x.who,x.cat,x.own?"Own money":"",x.note].filter(Boolean).map(esc).join(" · ")+(g&&g.v?' <span class="'+(g.v<0?"rd":"gr")+'">'+(g.v<0?"Short ":"Extra ")+m(Math.abs(g.v))+'</span>':"")+'</div><div style="text-align:right;margin-top:6px"><button class="sm alt" onclick="editMoney(\''+x.id+'\')">Edit</button> <button class="sm del" onclick="delMoney(\''+x.id+'\')">Delete</button></div></div>';
+  });
+  return h;
+}
+function vLender(){
+  var l=lender(sel);if(!l){tab="money";return vMoney()}
+  var bal=0,rows=ltx(l.id).map(function(x){bal+=x.amt;return'<div class="card"><div class="row"><b>'+x.date+'</b><b class="'+(x.amt>0?"rd":"gr")+'">'+(x.amt>0?"+":"−")+m(Math.abs(x.amt))+'</b></div><div class="mu">'+esc(x.txt)+' · Owed '+m(bal)+'</div></div>'});
+  return'<button class="sm alt" onclick="goBack()">← Back</button><div class="card" style="margin-top:10px"><div class="row"><b>'+esc(l.name)+'</b><b class="rd">'+m(bal)+'</b></div><div class="grid"><button onclick="lentry(\'B\')">+ Borrow</button><button onclick="lentry(\'R\')">+ Repay</button></div><button class="del" onclick="delLender(\''+l.id+'\')">Delete lender</button></div>'+rows.reverse().join("");
+}
+function lentry(k){mk=k;ml=sel;mid=null;go("money")}
+function kindShow(){var k=mk;[["w_l","BR"],["w_c","E"],["w_w","ED"],["w_f","RED"]].forEach(function(x){$(x[0]).style.display=x[1].indexOf(k)>-1?"":"none"})}
+function saveMoney(){
+  var k=$("m_k").value,d=$("m_d").value,a=parseFloat($("m_a").value),loan=k==="B"||k==="R",lid=loan?$("m_l").value:"";
+  if(!d||!(a>0||(k==="K"&&a===0))){alert("Enter a date and a valid amount");return}
+  if(loan&&!lid){alert("Choose a lender (add one first)");return}
+  if(k==="R"){var old=mid&&S.money.find(function(x){return x.id===mid}),o2=owed(lid)+(old&&old.kind==="R"&&old.lid===lid?old.amt:0);
+    if(a>o2&&!confirm("This is more than you owe ("+m(o2)+"). Save anyway?"))return}
+  var o={kind:k,date:d,lid:lid,who:"ED".indexOf(k)>-1?$("m_w").value.trim():"",cat:k==="E"?$("m_c").value:"",own:"RED".indexOf(k)>-1&&!!$("m_f").value,amt:a,note:$("m_n").value.trim()};
+  if(mid&&!S.money.some(function(x){return x.id===mid})){alert("Another user deleted this entry");mid=null;render();return}
+  if(mid)Object.assign(S.money.find(function(x){return x.id===mid}),o);else S.money.push(Object.assign({id:uid(),ts:Date.now()},o));
+  mid=null;ml="";save();render();
+}
+function editMoney(id){mid=id;mk=S.money.find(function(x){return x.id===id}).kind;render();window.scrollTo(0,0)}
+function delMoney(id){if(!confirm("Delete this entry?"))return;S.money=S.money.filter(function(x){return x.id!==id});if(mid===id)mid=null;save();render()}
+function moneyRows(){return R.s?[]:sorted(S.money.filter(function(e){return e.date>=R.from&&e.date<=R.to}))}
+
+/* REPORTS */
+function repRows(){return sorted(S.entries.filter(function(e){return e.date>=R.from&&e.date<=R.to&&(!R.s||e.seller===R.s)}))}
+var rv="sum",rn=1;
+function lastMonths(n){n=Math.max(1,Math.min(120,parseInt(n)||1));var d=new Date();d.setDate(1);d.setMonth(d.getMonth()-n+1);rn=n;R.from=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-01";R.to=today();render()}
+function mname(k){return new Date(k+"-01T00:00:00").toLocaleDateString(undefined,{month:"short",year:"numeric"})}
+function tbl(head,rows){if(!rows.length)return'<p class="mu">Nothing in this period.</p>';var tr=function(r,t){return"<tr>"+r.map(function(c,i){return"<"+t+">"+(i?(typeof c==="number"?f2(c):c):esc(c))+"</"+t+">"}).join("")+"</tr>"};return'<div class="scroll"><table>'+(head?tr(head,"th"):"")+rows.map(function(r){return tr(r,"td")}).join("")+"</table></div>"}
+function card(t,b){return'<div class="card"><b>'+t+"</b>"+b+"</div>"}
+// totals for a set of seller entries and money entries
+function totals(en,mo){var t={goods:0,open:0,paid:0,own:0,gap:0},g=cashBook().gaps;Object.keys(KN).forEach(function(k){t[k]=0});
+  en.forEach(function(e){if(e.type==="P"){if(e.ref==="Opening balance")t.open+=e.amt;else t.goods+=e.amt}else{t.paid+=e.amt;t.own+=(e.src&&e.src.own)||0}});
+  mo.forEach(function(e){t[e.kind]+=e.amt;if(e.own)t.own+=e.amt;if(g[e.id])t.gap+=g[e.id].v});
+  t.pl=t.I-t.goods-t.E-t.D;return t}
+function vRep(){
+  var en=repRows(),mo=moneyRows(),t=totals(en,mo);
+  var tabs=R.s?[["sum","Summary"],["mon","Months"]]:[["sum","Summary"],["mon","Months"],["sel","Sellers"],["len","Lenders"],["exp","Expenses"]];
+  if(!tabs.some(function(x){return x[0]===rv}))rv="sum";
+  var h='<div class="card"><div class="row">'+[1,3,6,12].map(function(n){return'<button class="sm'+(rn===n?"":" alt")+'" onclick="lastMonths('+n+')">'+n+"M</button>"}).join("")+'<input type="number" min="1" max="120" placeholder="N" aria-label="Last N months" style="width:72px;padding:6px" value="'+([1,3,6,12].indexOf(rn)<0&&rn?rn:"")+'" onchange="lastMonths(this.value)"></div>'
+  +'<div class="mu" style="margin-top:6px">'+R.from+" to "+R.to+'</div><details><summary class="ac">Custom dates or one seller</summary><div class="grid"><div><label>From</label><input type="date" value="'+R.from+'" onchange="R.from=this.value;rn=0;render()"></div><div><label>To</label><input type="date" value="'+R.to+'" onchange="R.to=this.value;rn=0;render()"></div></div><label>Seller</label><select onchange="R.s=this.value;render()"><option value="">All sellers</option>'+opts(R.s)+"</select></details>"+(R.s?'<b>'+esc(name(R.s))+"</b>":"")+"</div>"
+  +'<div class="row" style="margin-bottom:10px;overflow-x:auto;justify-content:flex-start">'+tabs.map(function(x){return'<button class="sm'+(rv===x[0]?"":" alt")+'" onclick="rv=\''+x[0]+'\';render()">'+x[1]+"</button>"}).join("")+"</div>";
+  if(rv==="sum"){
+    if(R.s)h+=card("Seller summary",tbl(null,[["Goods bought",t.goods],["Paid",t.paid],["Due now",due(R.s)]]));
+    else h+='<div class="card"><div class="mu">'+(t.pl<0?"Loss":"Profit")+'</div><h2 style="margin:4px 0" class="'+(t.pl<0?"rd":"gr")+'">'+m(Math.abs(t.pl))+"</h2>"+tbl(null,[["Sales / income",t.I],["Goods bought",-t.goods],["Expenses",-t.E],["Donations",-t.D]])+'<div class="mu">Unsold stock is not counted.</div></div>'
+    +card("Leakage check",tbl(null,[["Cash short (−) / extra (+)",t.gap],["Owner took out",t.W]]))
+    +card("Money movement",tbl(null,[["Paid to sellers",t.paid],["Borrowed (cash received)",t.B],["Loans repaid",t.R],["Own money used or put in",t.C+t.own]]));
+  }
+  if(rv==="mon"){
+    var ks={};en.concat(mo).forEach(function(e){ks[e.date.slice(0,7)]=1});
+    Object.keys(ks).sort().reverse().forEach(function(k){
+      var f=function(e){return e.date.slice(0,7)===k},x=totals(en.filter(f),mo.filter(f));
+      h+=card(mname(k),tbl(null,R.s?[["Goods bought",x.goods],["Paid",x.paid]]:[["Income",x.I],["Goods bought",x.goods],["Expenses",x.E],["Donations",x.D],[x.pl<0?"Loss":"Profit",Math.abs(x.pl)],["Paid to sellers",x.paid],["Cash short / extra",x.gap]]));
+    });
+    if(!Object.keys(ks).length)h+='<p class="mu">Nothing in this period.</p>';
+  }
+  // balance carried in, added, paid back, balance at the end of the period
+  var flow=function(label,list){var o=0,inc=0,dec=0;list.forEach(function(x){if(x.date<R.from)o+=x.v;else if(x.date<=R.to){if(x.v>0)inc+=x.v;else dec-=x.v}});return o||inc||dec?[label,o,inc,dec,o+inc-dec]:null};
+  if(rv==="sel")h+=card("Seller balances",tbl(["Seller","Start","Goods","Paid","End"],S.sellers.map(function(x){return flow(x.name,S.entries.filter(function(e){return e.seller===x.id}).map(function(e){return{date:e.date,v:e.type==="P"?e.amt:-e.amt}}))}).filter(Boolean)));
+  if(rv==="len")h+=card("Lender balances",tbl(["Lender","Start","Borrowed","Repaid","End"],S.lenders.map(function(l){return flow(l.name,ltx(l.id).map(function(x){return{date:x.date,v:x.amt}}))}).filter(Boolean)));
+  if(rv==="exp"){
+    var cs={},list=mo.filter(function(e){return e.kind==="E"||e.kind==="D"});
+    list.forEach(function(e){var c=e.kind==="D"?"Donations":e.cat;cs[c]=(cs[c]||0)+e.amt});
+    h+=card("By category",tbl(["Category","Amount","Share"],Object.keys(cs).sort(function(a,b){return cs[b]-cs[a]}).map(function(c){return[c,cs[c],Math.round(cs[c]*100/(t.E+t.D))+"%"]})))
+    +card("Each expense",tbl(["Date","Details","Amount"],list.slice().reverse().map(function(e){return[e.date,esc([e.kind==="D"?"Donation":e.cat,e.who,e.note].filter(Boolean).join(", ")),e.amt]})));
+  }
+  return h+'<button class="alt" onclick="exportCsv()">Export all entries for this period (CSV)</button>';
+}
+function q(v){return'"'+String(v==null?"":v).replace(/"/g,'""')+'"'}
+function exportCsv(){
+  var t="Date,Seller / Person,Type,Bill/Ref/Category,Amount,Note,Paid from\n";
+  repRows().forEach(function(e){t+=[e.date,q(name(e.seller)),e.type==="P"?"Goods":"Payment",q(e.ref),e.amt,q(e.note),q(e.type==="Y"?srcText(e):"")].join(",")+"\n"});
+  moneyRows().forEach(function(e){t+=[e.date,q(e.lid?lname(e.lid):e.who),KN[e.kind],q(e.cat),e.amt,q(e.note),q(e.own?"Own money":"")].join(",")+"\n"});
+  out("ledger-report-"+today()+".csv",t,"text/csv");
+}
+function out(fn,text,mime){
+  try{var f=new File([text],fn,{type:mime});if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(function(){});return}}catch(e){}
+  try{var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=fn;document.body.appendChild(a);a.click();a.remove()}catch(e){alert("Export not supported here")}
+}
+
+/* MORE: settings, PIN, backup */
+function vMore(){
+  return'<div class="card"><b>Account</b><button class="alt" onclick="cloudOut()">Sign out of Google</button></div><div class="card"><b>Settings</b><label>Currency symbol</label><input value="'+esc(S.set.cur)+'" onchange="S.set.cur=this.value;save();render()">'
+  +'</div><div class="card"><b>PIN</b><label>Current PIN</label><input id="cp" type="password" inputmode="numeric" maxlength="6"><label>New PIN (4 to 6 digits)</label><input id="np2" type="password" inputmode="numeric" maxlength="6"><label>Confirm new PIN</label><input id="np3" type="password" inputmode="numeric" maxlength="6">'
+  +'<button onclick="changePw()">Change PIN</button><button class="alt" onclick="showLock()">Lock now</button>'
+  +'<div class="mu" style="margin-top:6px">The app locks automatically after 1 minute in the background. The PIN only blocks access to the app screen; it does not encrypt your data.</div></div>'
+  +'<div class="card"><b>Backup &amp; restore</b><p class="mu">Back up regularly. Uninstalling the app can erase its data.</p>'
+  +'<button onclick="out(\'ledger-backup-\'+today()+\'.json\',JSON.stringify(S),\'application/json\')">Save / share backup file</button>'
+  +'<label>Restore from backup file</label><input type="file" accept=".json,application/json" onchange="restoreFile(this)">'
+  +'<label>Or backup as text</label><textarea id="bk" rows="4">'+esc(JSON.stringify(S))+'</textarea><button class="alt" onclick="restoreText()">Restore from text above</button></div>';
+}
+function applyBackup(txt){
+  try{var o=JSON.parse(txt);if(!o.sellers||!o.entries)throw 0;
+    if(!confirm("Replace the SHARED data of ALL users with this backup? Entries not in the backup will be deleted."))return;
+    var old=S.set;S=o;mig();S.set=S.set||{cur:"₹"};if(!S.set.ph){S.set.ph=old.ph;S.set.ps=old.ps}save();go("home",null,true);
+  }catch(e){alert("Invalid backup")}
+}
+function restoreText(){applyBackup(document.getElementById("bk").value)}
+function restoreFile(i){var f=i.files[0];if(!f)return;var r=new FileReader();r.onload=function(){applyBackup(r.result)};r.readAsText(f)}
+
+/* LOGIN */
+var hid=0;
+function cyrb(s){var h1=0xdeadbeef,h2=0x41c6ce57;for(var i=0,c;i<s.length;i++){c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return(4294967296*(2097151&h2)+(h1>>>0)).toString(16)}
+function hash(p,salt,mode){
+  var x=salt+":"+p;mode=mode||((window.crypto&&crypto.subtle&&window.TextEncoder)?"s":"c");
+  if(mode==="s"&&window.crypto&&crypto.subtle&&window.TextEncoder){
+    return crypto.subtle.digest("SHA-256",new TextEncoder().encode(x)).then(function(b){return"s"+Array.prototype.map.call(new Uint8Array(b),function(v){return("0"+v.toString(16)).slice(-2)}).join("")});
+  }
+  return Promise.resolve("c"+cyrb(x));
+}
+function $(id){return document.getElementById(id)}
+function showLock(){
+  var has=!!S.set.ph;
+  $("lock").style.display="flex";$("pw").value="";$("pw2").value="";
+  $("lt").textContent=has?"Enter PIN":"Create PIN";
+  $("lm").textContent=has?"Enter your PIN to open Seller Ledger.":"Set a 4 to 6 digit PIN to protect your records. Remember it and keep a backup file.";
+  $("pw2").style.display=has?"none":"block";$("lb").textContent=has?"Login":"Save PIN";
+}
+function hideLock(){$("lock").style.display="none";$("pw").value="";$("pw2").value="";render()}
+function doLock(){
+  var p=$("pw").value;
+  if(!S.set.ph){
+    if(!/^\d{4,6}$/.test(p)){alert("PIN must be 4 to 6 digits");return}
+    if(p!==$("pw2").value){alert("PINs do not match");return}
+    var salt=uid();hash(p,salt).then(function(h){S.set.ps=salt;S.set.ph=h;save();hideLock()});
+    return;
+  }
+  hash(p,S.set.ps,S.set.ph.charAt(0)).then(function(h){
+    if(h===S.set.ph)hideLock();
+    else{$("pw").value="";alert("Wrong PIN")}
+  });
+}
+function changePw(){
+  var c=$("cp").value,n=$("np2").value,n2=$("np3").value;
+  if(!/^\d{4,6}$/.test(n)){alert("New PIN must be 4 to 6 digits");return}
+  if(n!==n2){alert("New PINs do not match");return}
+  hash(c,S.set.ps,S.set.ph.charAt(0)).then(function(h){
+    if(h!==S.set.ph){alert("Current PIN is wrong");return}
+    var salt=uid();hash(n,salt).then(function(nh){S.set.ps=salt;S.set.ph=nh;save();$("cp").value="";$("np2").value="";$("np3").value="";alert("PIN changed")});
+  });
+}
+document.addEventListener("visibilitychange",function(){
+  if(document.hidden){hid=Date.now()}
+  else if(hid&&S.set.ph&&Date.now()-hid>60000){showLock()}
+});
+try{history.replaceState(snap(),"")}catch(e){}
+trail[0]=snap();
+mig();render();
+if(S.set.pin&&!S.set.ph){var s0=uid();hash(S.set.pin,s0).then(function(h){S.set.ps=s0;S.set.ph=h;delete S.set.pin;save();showLock()})}
+else showLock();
+</script>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
+import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
+import {initializeFirestore,persistentLocalCache,collection,doc,writeBatch,onSnapshot} from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+
+// PASTE YOUR FIREBASE CONFIG HERE
+const firebaseConfig = {
+  apiKey: "",
+  authDomain: "",
+  projectId: "",
+  appId: ""
+};
+
+const app=initializeApp(firebaseConfig),auth=getAuth(app);
+const db=initializeFirestore(app,{localCache:persistentLocalCache()});
+const KEYS=['sellers','entries','money','lenders'],el=id=>document.getElementById(id);
+let known={},stops=[];
+const stable=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort()):v);
+const ready=()=>KEYS.every(k=>known[k]);
+const gate=(msg,btn)=>{el('gate').style.display='flex';el('gm').textContent=msg;el('gl').style.display=btn?'':'none'};
+
+// send only what changed or was deleted
+window.cloudPush=()=>{
+  if(!ready()||!auth.currentUser)return;
+  const ops=[];
+  KEYS.forEach(k=>{
+    const ids=new Set();
+    (window.S[k]||[]).forEach(r=>{
+      ids.add(r.id);
+      if(known[k].get(r.id)!==stable(r)){r.by=auth.currentUser.email;known[k].set(r.id,stable(r));ops.push([k,r.id,JSON.parse(JSON.stringify(r))])}
+    });
+    [...known[k].keys()].filter(id=>!ids.has(id)).forEach(id=>{known[k].delete(id);ops.push([k,id,null])});
+  });
+  for(let i=0;i<ops.length;i+=400){
+    const b=writeBatch(db);
+    ops.slice(i,i+400).forEach(([k,id,r])=>r?b.set(doc(db,k,id),r):b.delete(doc(db,k,id)));
+    b.commit().catch(e=>alert('Not saved to cloud: '+e.message));
+  }
+};
+
+window.cloudOut=()=>signOut(auth);
+el('gl').onclick=()=>signInWithPopup(auth,new GoogleAuthProvider()).catch(e=>gate(e.message,true));
+
+onAuthStateChanged(auth,user=>{
+  stops.forEach(f=>f());stops=[];known={};
+  if(!user)return gate('Sign in with your approved Google account.',true);
+  gate('Loading data…',false);
+  stops=KEYS.map(k=>onSnapshot(collection(db,k),snap=>{
+    const list=snap.docs.map(d=>d.data());
+    known[k]=new Map(list.map(r=>[r.id,stable(r)]));
+    window.S[k]=list;
+    if(!ready())return;
+    el('gate').style.display='none';
+    try{localStorage.setItem(window.KEY,JSON.stringify(window.S))}catch(e){}
+    if(!window.dirty)window.render();
+  },e=>{gate(e.message,false);setTimeout(()=>signOut(auth),4000)}));
+});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
