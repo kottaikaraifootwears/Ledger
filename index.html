@@ -77,7 +77,7 @@ applyTheme();matchMedia("(prefers-color-scheme: dark)").addEventListener("change
 <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto" onchange="var t=this.checked?'text':'password';document.getElementById('pw').type=t;document.getElementById('pw2').type=t">Show PIN</label>
 <button id="lb" onclick="doLock()">Login</button></div>
 <script>
-var KEY="sellerLedgerV1",S={sellers:[],entries:[],set:{cur:"₹",pin:""}},tab="home",sel=null,editId=null,hq="",hs="",ht="",addOpen=false;
+var KEY="sellerLedgerV1",S={sellers:[],entries:[],set:{cur:"₹",pin:""}},tab="dash",sel=null,editId=null,hq="",hs="",ht="",addOpen=false;
 function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 var R={from:today().slice(0,8)+"01",to:today(),s:""};
 try{var raw=localStorage.getItem(KEY);if(raw)S=JSON.parse(raw)}catch(e){}
@@ -104,15 +104,15 @@ function overAmt(s){return bills(s.id).reduce(function(a,b){return a+(over(s,b)?
 
 function render(){
   dirty=false;
-  document.getElementById("sum").style.display=tab==="home"&&!addOpen?"":"none";
+  document.getElementById("sum").style.display=tab==="dash"?"":"none";
   document.getElementById("tot").textContent=m(S.sellers.reduce(function(a,s){return a+due(s.id)},0));
-  var T=[["home","<svg viewBox=\"0 0 24 24\"><path d=\"M3 11l9-8 9 8M5 10v10h14V10\"/></svg>Sellers"],["money","<svg viewBox=\"0 0 24 24\"><path d=\"M4 7h15v13H4zM4 7l12-3v3M15 13h4\"/></svg>Money"],["hist","<svg viewBox=\"0 0 24 24\"><path d=\"M12 3a9 9 0 100 18 9 9 0 100-18M12 7v5l3 2\"/></svg>History"],["rep","<svg viewBox=\"0 0 24 24\"><path d=\"M4 20h16M6 17v-6M12 17V5M18 17V9\"/></svg>Reports"],["more","<svg viewBox=\"0 0 24 24\"><path d=\"M4 7h16M4 17h16M9 5v4M15 15v4\"/></svg>More"]];
+  var T=[["dash","<svg viewBox=\"0 0 24 24\"><path d=\"M3 11l9-8 9 8M5 10v10h14V10\"/></svg>Home"],["home","<svg viewBox=\"0 0 24 24\"><path d=\"M9 4a4 4 0 100 8 4 4 0 100-8M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 010 8M18 15c3 1 4 3 4 6\"/></svg>Sellers"],["money","<svg viewBox=\"0 0 24 24\"><path d=\"M4 7h15v13H4zM4 7l12-3v3M15 13h4\"/></svg>Money"],["hist","<svg viewBox=\"0 0 24 24\"><path d=\"M12 3a9 9 0 100 18 9 9 0 100-18M12 7v5l3 2\"/></svg>History"],["rep","<svg viewBox=\"0 0 24 24\"><path d=\"M4 20h16M6 17v-6M12 17V5M18 17V9\"/></svg>Reports"],["more","<svg viewBox=\"0 0 24 24\"><path d=\"M4 7h16M4 17h16M9 5v4M15 15v4\"/></svg>More"]];
   document.getElementById("nav").innerHTML=T.map(function(t){return'<button class="'+((tab===t[0]||(["ledger","buy","pay","edit"].indexOf(tab)>-1&&t[0]==="home")||(tab==="lender"&&t[0]==="money"))?"on":"")+'" onclick="editId=null;mid=null;go(\''+t[0]+'\')">'+t[1]+"</button>"}).join("");
   if(tab==="edit"&&!S.entries.some(function(e){return e.id===editId}))tab="home";
   var ow=S.lenders.reduce(function(a,l){return a+Math.max(owed(l.id),0)},0);
   document.getElementById("loan").textContent="Borrowed money to repay: "+m(ow);
-  var v={money:vMoney,lender:vLender,home:vHome,buy:function(){return vForm("P")},pay:function(){return vForm("Y")},edit:function(){return vForm(S.entries.find(function(e){return e.id===editId}).type)},hist:vHist,rep:vRep,more:vMore,ledger:vLedger}[tab];
-  var PG={home:"Sellers",buy:"Goods received",pay:"Payment to seller",money:"Money",hist:"History",rep:"Reports",more:"Settings and backup",ledger:"Seller ledger",lender:"Lender",edit:"Edit entry"};
+  var v={dash:vDash,money:vMoney,lender:vLender,home:vHome,buy:function(){return vForm("P")},pay:function(){return vForm("Y")},edit:function(){return vForm(S.entries.find(function(e){return e.id===editId}).type)},hist:vHist,rep:vRep,more:vMore,ledger:vLedger}[tab];
+  var PG={dash:"Home",home:"Sellers",buy:"Goods received",pay:"Payment to seller",money:"Money",hist:"History",rep:"Reports",more:"Settings and backup",ledger:"Seller ledger",lender:"Lender",edit:"Edit entry"};
   document.getElementById("app").innerHTML='<h2 class="pg">'+PG[tab]+"</h2>"+v();
   var at=document.querySelector&&document.querySelector(".tabs .on");if(at)at.parentNode.scrollLeft=at.offsetLeft-at.parentNode.offsetLeft-40;
   if(tab==="money")kindShow();
@@ -120,7 +120,7 @@ function render(){
   if(tab==="buy"||tab==="pay"||tab==="edit")hint();
 }
 /* NAVIGATION: phone back button walks back through pages */
-var depth=0,trail=[{n:0,tab:"home"}];
+var depth=0,trail=[{n:0,tab:"dash"}];
 function snap(){return{n:depth,tab:tab,sel:sel,editId:editId,addOpen:addOpen}}
 function pushNav(){
   try{history.pushState(Object.assign(snap(),{n:depth+1}),"");depth++;trail.length=depth;trail[depth]=snap()}catch(e){}
@@ -142,13 +142,32 @@ function afterSave(wasEdit,sid){
   else go("ledger",sid,true);
 }
 window.addEventListener("popstate",function(e){
-  var st=e.state||{n:0,tab:"home"};
+  var st=e.state||{n:0,tab:"dash"};
   depth=st.n||0;trail.length=depth+1;trail[depth]=st;
-  tab=st.tab||"home";sel=st.sel||null;editId=st.editId||null;addOpen=!!st.addOpen;
+  tab=st.tab||"dash";sel=st.sel||null;editId=st.editId||null;addOpen=!!st.addOpen;
   render();window.scrollTo(0,0);
 });
 
-/* HOME */
+/* DASHBOARD */
+function quick(k){mk=k;mid=null;ml="";go("money")}
+function vDash(){
+  var t=today(),c=cashBook(),en=S.entries.filter(function(e){return e.date===t}),x=totals(en,S.money.filter(function(e){return e.date===t}));
+  var od=S.sellers.reduce(function(a,s){return a+overAmt(s)},0),mc=missing().length;
+  var btn=function(fn,l){return'<button style="margin:0" onclick="'+fn+'">'+l+'</button>'};
+  var box=function(l,v,cl){return'<div class="card kpi" style="margin:0"><span class="mu">'+l+'</span><b class="'+(cl||"")+'">'+m(v)+'</b></div>'};
+  var h='<div class="grid" style="margin-bottom:12px">'+btn("quick(\'I\')","+ Sale")+btn("go(\'buy\')","+ Goods")+btn("go(\'pay\')","+ Payment")+btn("quick(\'E\')","+ Expense")+'</div>'
+  +'<div class="card kpi"><span class="mu">Expected cash in business</span><b class="'+(c.cash<0?"rd":"gr")+'">'+m(c.cash)+'</b>'+(c.counted?"":'<span class="mu">Add a “Cash counted” entry in Money to set your starting cash.</span>')+'</div>'
+  +'<h2 class="pg">Today</h2><div class="grid" style="margin-bottom:12px">'+box("Sales",x.I,"gr")+box("Goods received",x.goods)+box("Paid to sellers",x.paid)+box("Expenses",x.E)+'</div>'
+  +'<h2 class="pg">Needs attention</h2>';
+  if(od>0)h+='<div class="card" onclick="rv=\'age\';go(\'rep\')"><span class="mu">Overdue, past credit days</span><br><b class="rd">'+m(od)+'</b></div>';
+  if(mc)h+='<div class="card" onclick="rv=\'mis\';go(\'rep\')"><b>'+mc+' bill(s) still to be collected</b></div>';
+  var old={};S.sellers.forEach(function(s){bills(s.id).forEach(function(b){if(b.rem>0&&days(b.e.date)>60)old[s.id]=(old[s.id]||0)+b.rem})});
+  var top=Object.keys(old).sort(function(a,b){return old[b]-old[a]}).slice(0,3);
+  if(top.length)h+=card("Pay these first (older than 60 days)",bars(top.map(function(id){return[name(id),old[id],"r",id]})));
+  if(!(od>0||mc||top.length))h+='<p class="mu">Nothing needs attention.</p>';
+  return h;
+}
+/* SELLERS */
 function vAdd(){
   return'<div class="card" style="min-height:70vh"><div class="row"><b style="font-size:18px">Add new seller</b><button class="sm alt" onclick="closeAdd()">Cancel</button></div>'
   +'<label>Name</label><input id="ns" style="padding:14px"><label>Phone (optional)</label><input id="np" type="tel" style="padding:14px">'
@@ -161,9 +180,7 @@ function vHome(){
   S.entries.forEach(function(e){if(e.date.slice(0,7)===tm){if(e.type==="P")pm+=e.amt;else pp+=e.amt}});
   S.sellers.forEach(function(s){od+=overAmt(s)});
   var h='<div class="grid"><div class="card"><div class="mu">Goods this month</div><b>'+m(pm)+'</b></div><div class="card"><div class="mu">Paid this month</div><b class="gr">'+m(pp)+'</b></div></div>';
-  if(od>0)h+='<div class="card"><div class="mu">Overdue (past credit days)</div><b class="rd">'+m(od)+"</b></div>";
   h='<div class="grid" style="margin-bottom:10px"><button style="margin:0" onclick="go(\'buy\')">+ Goods received</button><button style="margin:0" onclick="go(\'pay\')">+ Payment</button></div>'+h;
-  var mc=missing().length;if(mc)h+='<div class="card" onclick="rv=\'mis\';go(\'rep\')"><b class="rd">'+mc+' bill(s) still to be collected</b><div class="mu">Tap to see the list</div></div>';
   h+='<div class="card" onclick="openAdd()" style="text-align:center;border-style:dashed;border-color:var(--ac);color:var(--ac);cursor:pointer"><b>+ Add new seller</b></div>';
   S.sellers.slice().sort(function(a,b){return due(b.id)-due(a.id)}).forEach(function(s){
     var d=due(s.id),o=overAmt(s);
