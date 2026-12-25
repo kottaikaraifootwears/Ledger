@@ -31,6 +31,17 @@ nav button.on{color:var(--ac)}
 table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;border-bottom:1px solid var(--bd);text-align:right}td:first-child,th:first-child{text-align:left}
 .scroll{overflow-x:auto}
 #lock{position:fixed;inset:0;background:var(--bg);z-index:9;display:flex;flex-direction:column;justify-content:center;padding:30px}
+/* look */
+:root{--bg:#f3f5f4;--ac:#0f6b62;--tan:#b7773a;--bd:#e0e6e4}
+@media(prefers-color-scheme:dark){:root{--ac:#4cc3b5;--tan:#e0a366}}
+header{background:#0f5c55;border-bottom:4px solid var(--tan);border-radius:0 0 20px 20px}header h1{font-size:32px;font-variant-numeric:tabular-nums}
+.card{border-radius:16px;box-shadow:0 2px 8px rgba(15,70,64,.07)}
+button{border-radius:10px}button:not(.alt):not(.del){background:var(--ac)}nav button:not(.alt){background:transparent}
+@media(prefers-color-scheme:dark){button:not(.alt):not(.del){color:#06211e}}
+nav button{line-height:1.3;font-size:11px}nav button i{display:block;font-style:normal;font-size:18px}nav button.on{color:var(--ac);font-weight:700}
+.chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;padding-bottom:2px}.chips button{border-radius:20px;white-space:nowrap}
+.kpi b{display:block;font-size:19px;margin:3px 0;font-variant-numeric:tabular-nums}
+.bar{height:8px;border-radius:4px;background:var(--ac);margin-top:3px;min-width:2px}.bar.t{background:var(--tan)}.bar.r{background:var(--rd)}
 </style>
 </head>
 <body>
@@ -72,7 +83,7 @@ function overAmt(s){return bills(s.id).reduce(function(a,b){return a+(over(s,b)?
 function render(){
   dirty=false;
   document.getElementById("tot").textContent=m(S.sellers.reduce(function(a,s){return a+due(s.id)},0));
-  var T=[["home","Home"],["buy","+ Goods"],["pay","+ Pay"],["money","Money"],["hist","History"],["rep","Reports"],["more","More"]];
+  var T=[["home","<i>🏠</i>Home"],["buy","<i>📦</i>Goods"],["pay","<i>💸</i>Pay"],["money","<i>👛</i>Money"],["hist","<i>🕘</i>History"],["rep","<i>📊</i>Reports"],["more","<i>⚙️</i>More"]];
   document.getElementById("nav").innerHTML=T.map(function(t){return'<button class="'+((tab===t[0]||(tab==="ledger"&&t[0]==="home")||(tab==="lender"&&t[0]==="money"))?"on":"")+'" onclick="editId=null;mid=null;go(\''+t[0]+'\')">'+t[1]+"</button>"}).join("");
   if(tab==="edit"&&!S.entries.some(function(e){return e.id===editId}))tab="home";
   var ow=S.lenders.reduce(function(a,l){return a+Math.max(owed(l.id),0)},0);
@@ -90,12 +101,13 @@ function pushNav(){
   try{history.pushState(Object.assign(snap(),{n:depth+1}),"");depth++;trail.length=depth;trail[depth]=snap()}catch(e){}
 }
 function replNav(){try{history.replaceState(snap(),"");trail[depth]=snap()}catch(e){}}
-function go(t,id,rep){
+function go(t,id,rep){nd="";saved="";
   var same=(tab===t&&(!id||sel===id)&&!addOpen&&!rep);
   tab=t;if(id)sel=id;addOpen=false;
   if(!same){if(rep)replNav();else pushNav()}
   render();window.scrollTo(0,0);
 }
+var nd="",saved="";
 function goBack(){if(depth>0)history.back();else go("home",null,true)}
 function openAdd(){addOpen=true;pushNav();render();setTimeout(function(){var x=document.getElementById("ns");if(x)x.focus()},50)}
 function closeAdd(){if(depth>0&&history.state&&history.state.addOpen)history.back();else{addOpen=false;render()}}
@@ -115,7 +127,7 @@ window.addEventListener("popstate",function(e){
 function vAdd(){
   return'<div class="card" style="min-height:70vh"><div class="row"><b style="font-size:18px">Add new seller</b><button class="sm alt" onclick="closeAdd()">Cancel</button></div>'
   +'<label>Name</label><input id="ns" style="padding:14px"><label>Phone (optional)</label><input id="np" type="tel" style="padding:14px">'
-  +'<label>Credit days (optional)</label><input id="nc" type="number" inputmode="numeric" style="padding:14px"><label>Opening due, if any (optional)</label><input id="no" type="number" inputmode="decimal" step="0.01" style="padding:14px">'
+  +'<label>Credit days (optional)</label><input id="nc" type="number" inputmode="numeric" style="padding:14px"><label>Opening due, if any (optional)</label><input id="no" type="number" inputmode="decimal" step="0.01" style="padding:14px"><label>Opening due is as on</label><input id="nod" type="date" value="'+today()+'">'
   +'<button style="padding:14px;margin-top:20px" onclick="addSeller()">Save seller</button></div>';
 }
 function vHome(){
@@ -125,6 +137,7 @@ function vHome(){
   S.sellers.forEach(function(s){od+=overAmt(s)});
   var h='<div class="grid"><div class="card"><div class="mu">Goods this month</div><b>'+m(pm)+'</b></div><div class="card"><div class="mu">Paid this month</div><b class="gr">'+m(pp)+'</b></div></div>';
   if(od>0)h+='<div class="card"><div class="mu">Overdue (past credit days)</div><b class="rd">'+m(od)+"</b></div>";
+  var mc=missing().length;if(mc)h+='<div class="card" onclick="rv=\'mis\';go(\'rep\')"><b class="rd">'+mc+' bill(s) still to be collected</b><div class="mu">Tap to see the list</div></div>';
   h+='<div class="card" onclick="openAdd()" style="text-align:center;border-style:dashed;border-color:var(--ac);color:var(--ac);cursor:pointer"><b>+ Add new seller</b></div>';
   S.sellers.slice().sort(function(a,b){return due(b.id)-due(a.id)}).forEach(function(s){
     var d=due(s.id),o=overAmt(s);
@@ -138,7 +151,7 @@ function addSeller(){
   if(S.sellers.some(function(s){return s.name.toLowerCase()===n.toLowerCase()})){alert("Seller already exists");return}
   var id=uid(),o=parseFloat(document.getElementById("no").value);
   S.sellers.push({id:id,name:n,phone:document.getElementById("np").value.trim(),credit:parseInt(document.getElementById("nc").value)||0});
-  if(o>0)S.entries.push({id:uid(),ts:Date.now(),type:"P",seller:id,date:today(),ref:"Opening balance",amt:o,note:""});
+  if(o>0)S.entries.push({id:uid(),ts:Date.now(),type:"P",seller:id,date:document.getElementById("nod").value||today(),ref:"Opening balance",amt:o,note:""});
   save();closeAdd();
 }
 
@@ -148,15 +161,16 @@ function vForm(t){
   var e=editId?S.entries.find(function(x){return x.id===editId}):null,buy=t==="P",sv=e?e.seller:sel;
   return'<div class="card"><b>'+(e?"Edit entry":buy?"Goods received":"Payment made")+'</b>'
   +'<label>Seller</label><select id="f_s" onchange="hint()">'+opts(sv)+"</select><div id='dh' class='mu'></div>"
-  +'<label>'+(buy?"Date received":"Payment date")+'</label><input id="f_d" type="date" value="'+(e?e.date:today())+'">'
+  +'<label>'+(buy?"Date received":"Payment date")+'</label><input id="f_d" type="date" value="'+(e?e.date:nd||today())+'">'
   +'<label>'+(buy?"Bill number":"Reference / mode (optional)")+'</label><input id="f_b" value="'+esc(e?e.ref:"")+'" placeholder="'+(buy?"e.g. INV-1024":"Cash, UPI, cheque no...")+'">'
+  +(buy?'<label style="display:flex;gap:8px;align-items:center"><input id="f_m" type="checkbox" style="width:auto"'+(e&&e.miss?" checked":"")+'>Bill not in hand yet (number can stay blank)</label>':"")
   +'<label>Amount</label><input id="f_a" oninput="hint()" type="number" inputmode="decimal" step="0.01" value="'+(e?e.amt:"")+'">'
   +(buy?"":'<label><b>Paid from</b> (leave blank if all from business cash)</label><label>Own money</label><input class="src" data-k="own" type="number" inputmode="decimal" value="'+((e&&e.src&&e.src.own)||"")+'" oninput="hint()">'
   +S.lenders.map(function(l){return'<label>Borrowed now from '+esc(l.name)+'</label><input class="src" data-k="'+l.id+'" type="number" inputmode="decimal" value="'+((e&&e.src&&e.src.loans&&e.src.loans[l.id])||"")+'" oninput="hint()">'}).join("")
   +'<div class="mu" id="sc"></div><button class="alt" onclick="newLender()">+ Add lender</button>')
   +'<label>Note (optional)</label><input id="f_n" value="'+esc(e?e.note:"")+'">'
   +'<button onclick="saveEntry(\''+t+'\')">'+(e?"Update":"Save")+"</button>"
-  +(e?'<button class="alt" onclick="goBack()">Cancel</button>':"")+"</div>";
+  +(e?'<button class="alt" onclick="goBack()">Cancel</button>':'<button class="alt" onclick="saveEntry(\''+t+'\',true)">Save and add another</button>')+(saved?'<p class="gr">'+esc(saved)+'</p>':"")+"</div>";
 }
 function hint(){
   var el=document.getElementById("dh"),s=document.getElementById("f_s");if(!el||!s)return;
@@ -164,25 +178,26 @@ function hint(){
   var c=document.getElementById("sc");if(c){var x=readSrc(),a=parseFloat(document.getElementById("f_a").value)||0;c.textContent="From business cash: "+m(a-outside({src:x}))}
 }
 function readSrc(){var o={own:0,loans:{}};Array.prototype.forEach.call(document.querySelectorAll(".src"),function(i){var v=parseFloat(i.value);if(!(v>0))return;var k=i.getAttribute("data-k");if(k==="own")o.own=v;else o.loans[k]=v});return o}
-function saveEntry(t){
+function saveEntry(t,more){
   var s=document.getElementById("f_s").value,d=document.getElementById("f_d").value,b=document.getElementById("f_b").value.trim(),
       a=parseFloat(document.getElementById("f_a").value),n=document.getElementById("f_n").value.trim();
   if(!d||!(a>0)){alert("Enter a date and a valid amount");return}
-  if(t==="P"&&!b){alert("Enter the bill number");return}
-  if(t==="P"&&S.entries.some(function(e){return e.id!==editId&&e.type==="P"&&e.seller===s&&e.ref.toLowerCase()===b.toLowerCase()})&&!confirm("This bill number already exists for this seller. Save anyway?"))return;
+  var miss=t==="P"&&$("f_m").checked&&!b;
+  if(t==="P"&&!b&&!miss){alert("Enter the bill number");return}
+  if(t==="P"&&b&&S.entries.some(function(e){return e.id!==editId&&e.type==="P"&&e.seller===s&&e.ref.toLowerCase()===b.toLowerCase()})&&!confirm("This bill number already exists for this seller. Save anyway?"))return;
   if(t==="Y"&&!editId&&a>due(s)&&!confirm("Payment is more than the current due ("+m(due(s))+"). Save as advance?"))return;
   var src=t==="Y"?readSrc():null;
   if(src&&outside({src:src})>a+0.001){alert("Sources add up to more than the payment");return}
   var wasEdit=!!editId;
-  if(editId){var e=S.entries.find(function(x){return x.id===editId});if(!e){alert("Another user deleted this entry");editId=null;go("home");return}e.seller=s;e.date=d;e.ref=b;e.amt=a;e.note=n;e.src=src;editId=null}
-  else S.entries.push({id:uid(),ts:Date.now(),type:t,seller:s,date:d,ref:b,amt:a,note:n,src:src});
-  save();sel=s;afterSave(wasEdit,s);
+  if(editId){var e=S.entries.find(function(x){return x.id===editId});if(!e){alert("Another user deleted this entry");editId=null;go("home");return}e.seller=s;e.date=d;e.ref=b;e.amt=a;e.note=n;e.src=src;e.miss=miss;editId=null}
+  else S.entries.push({id:uid(),ts:Date.now(),type:t,seller:s,date:d,ref:b,amt:a,note:n,src:src,miss:miss});
+  save();sel=s;if(more){nd=d;saved="Saved "+m(a)+" for "+name(s)+", "+d+". Enter the next one.";render();return}afterSave(wasEdit,s);
 }
 function rowHtml(e,bal,showName){
   var p=e.type==="P";
   return'<div class="card"><div class="row"><div><span class="tag '+(p?"rd":"gr")+'">'+(p?"GOODS":"PAID")+'</span> <b>'+(showName?esc(name(e.seller))+" · ":"")+e.date+"</b></div>"
   +'<b class="'+(p?"rd":"gr")+'">'+(p?"+":"−")+m(e.amt)+"</b></div>"
-  +'<div class="mu">'+(e.ref?(p?"Bill: ":"Ref: ")+esc(e.ref):"")+(e.note?" · "+esc(e.note):"")+(p?"":"<br>From: "+esc(srcText(e)))+(e.by?"<br>By: "+esc(e.by):"")+"</div>"
+  +'<div class="mu">'+(e.miss?'<span class="rd">Bill missing</span>':e.ref?(p?"Bill: ":"Ref: ")+esc(e.ref):"")+(e.note?" · "+esc(e.note):"")+(p?"":"<br>From: "+esc(srcText(e)))+(e.by?"<br>By: "+esc(e.by):"")+"</div>"
   +'<div class="row" style="margin-top:6px"><span class="mu">'+(bal!=null?"Balance due: "+m(bal):"")+'</span><span><button class="sm alt" onclick="editId=\''+e.id+'\';go(\'edit\')">Edit</button> <button class="sm del" onclick="delEntry(\''+e.id+'\')">Delete</button></span></div></div>';
 }
 function delEntry(id){if(!confirm("Delete this entry?"))return;S.entries=S.entries.filter(function(e){return e.id!==id});save();render()}
@@ -200,7 +215,7 @@ function vLedger(){
   var pend=bills(s.id).filter(function(b){return b.rem>0});
   if(pend.length){
     h+='<div class="card"><b>Pending bills</b>';
-    pend.forEach(function(b){h+='<div class="row mu" style="margin-top:6px"><span>'+esc(b.e.ref)+" · "+b.e.date+" ("+days(b.e.date)+"d)"+(over(s,b)?' <span class="rd">OVERDUE</span>':"")+'</span><b class="rd">'+m(b.rem)+"</b></div>"});
+    pend.forEach(function(b){h+='<div class="row mu" style="margin-top:6px"><span>'+esc(b.e.ref||"Bill missing")+" · "+b.e.date+" ("+days(b.e.date)+"d)"+(over(s,b)?' <span class="rd">OVERDUE</span>':"")+'</span><b class="rd">'+m(b.rem)+"</b></div>"});
     h+="</div>";
   }
   var rows=sorted(S.entries.filter(function(e){return e.seller===s.id})).map(function(e){bal+=e.type==="P"?e.amt:-e.amt;return{e:e,b:bal}});
@@ -215,12 +230,12 @@ function editSeller(id){
   var c=prompt("Credit days (0 for none)",s.credit||0);if(c===null)return;
   s.name=n;s.phone=p.trim();s.credit=parseInt(c)||0;save();render();
 }
-function delSeller(id){if(!confirm("Delete this seller and ALL their entries?"))return;S.sellers=S.sellers.filter(function(s){return s.id!==id});S.entries=S.entries.filter(function(e){return e.seller!==id});save();goBack()}
+function delSeller(id){if(S.entries.some(function(e){return e.seller===id})){alert("This seller has entries, so it cannot be deleted. Deleting them would change your cash and lender balances.");return}if(!confirm("Delete this seller?"))return;S.sellers=S.sellers.filter(function(s){return s.id!==id});save();goBack()}
 function statement(id){
   var s=sl(id),t="Statement - "+s.name+"\nAs on "+today()+"\n\n",bal=0;
   sorted(S.entries.filter(function(e){return e.seller===id})).forEach(function(e){
     bal+=e.type==="P"?e.amt:-e.amt;
-    t+=e.date+"  "+(e.type==="P"?"Goods  Bill "+e.ref:"Paid   "+(e.ref||""))+"  "+(e.type==="P"?"+":"-")+f2(e.amt)+"  Bal "+f2(bal)+"\n";
+    t+=e.date+"  "+(e.type==="P"?"Goods  Bill "+(e.ref||"missing"):"Paid   "+(e.ref||""))+"  "+(e.type==="P"?"+":"-")+f2(e.amt)+"  Bal "+f2(bal)+"\n";
   });
   t+="\nTotal due: "+m(bal);
   if(navigator.share){navigator.share({text:t}).catch(function(){})}
@@ -315,7 +330,33 @@ function moneyRows(){return R.s?[]:sorted(S.money.filter(function(e){return e.da
 /* REPORTS */
 function repRows(){return sorted(S.entries.filter(function(e){return e.date>=R.from&&e.date<=R.to&&(!R.s||e.seller===R.s)}))}
 var rv="sum",rn=1;
-function lastMonths(n){n=Math.max(1,Math.min(120,parseInt(n)||1));var d=new Date();d.setDate(1);d.setMonth(d.getMonth()-n+1);rn=n;R.from=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-01";R.to=today();render()}
+var rk="tm";
+function ymd(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function period(k){var d=new Date(),y=d.getFullYear(),mo=d.getMonth(),f=new Date(y,mo,1),t=d;
+  if(k==="lm"){f=new Date(y,mo-1,1);t=new Date(y,mo,0)}
+  else if(k==="3"||k==="6"||k==="12")f=new Date(y,mo-k+1,1);
+  else if(k==="fy")f=new Date(mo<3?y-1:y,3,1);
+  rk=k;R.from=k==="all"?"2000-01-01":ymd(f);R.to=ymd(t);render()}
+// same length of time just before the chosen period
+function prevTotals(){var f=new Date(R.from+"T00:00:00"),n=Math.round((new Date(R.to+"T00:00:00")-f)/864e5)+1,
+  to=new Date(f.getFullYear(),f.getMonth(),f.getDate()-1),from=new Date(f.getFullYear(),f.getMonth(),f.getDate()-n);
+  var a=ymd(from),b=ymd(to),inr=function(e){return e.date>=a&&e.date<=b&&(!R.s||e.seller===R.s)};
+  return totals(S.entries.filter(inr),R.s?[]:S.money.filter(inr))}
+function kpi(label,v,old){var c="";if(rk!=="all"&&old){var p=Math.round((v-old)*100/Math.abs(old));c=(p>0?"▲ ":p<0?"▼ ":"")+Math.abs(p)+"% vs before"}
+  return'<div class="card kpi" style="margin:0"><span class="mu">'+label+'</span><b>'+m(v)+'</b><span class="mu">'+c+'&nbsp;</span></div>'}
+// rows: [label, value, colour class, seller id]
+function bars(rows){if(!rows.length)return'<p class="mu">Nothing to show.</p>';var mx=Math.max.apply(null,rows.map(function(r){return Math.abs(r[1])}))||1;
+  return rows.map(function(r){return'<div style="margin-top:9px"'+(r[3]?' onclick="go(\'ledger\',\''+r[3]+'\')"':"")+'><div class="row mu"><span>'+esc(r[0])+'</span><span>'+m(r[1])+'</span></div><div class="bar '+(r[2]||"")+'" style="width:'+Math.abs(r[1])*100/mx+'%"></div></div>'}).join("")}
+function trend(en,mo){var ks={};en.concat(mo).forEach(function(e){ks[e.date.slice(0,7)]=1});
+  var rows=[];Object.keys(ks).sort().slice(-12).forEach(function(k){var f=function(e){return e.date.slice(0,7)===k},x=totals(en.filter(f),mo.filter(f));
+    if(!R.s)rows.push([mname(k)+" sales",x.I]);rows.push([mname(k)+" goods",x.goods,"t"],[mname(k)+" paid",x.paid,"r"])});
+  return card("Month by month",bars(rows))}
+function pendingList(){var l=[];S.sellers.forEach(function(x){if(R.s&&x.id!==R.s)return;bills(x.id).forEach(function(b){if(b.rem>0)l.push({s:x,d:days(b.e.date),v:b.rem})})});return l}
+function ageing(){var l=pendingList(),B=[["0 to 30 days",0,30],["31 to 60 days",31,60],["61 to 90 days",61,90],["Over 90 days",91,1e9]];
+  var by={};l.forEach(function(p){if(p.d>60)by[p.s.id]=(by[p.s.id]||0)+p.v});
+  return card("Unpaid bills by age, as of today",bars(B.map(function(k,i){return[k[0],l.reduce(function(a,p){return a+((i===0||p.d>=k[1])&&p.d<=k[2]?p.v:0)},0),i>1?"r":i?"t":""]})))
+  +card("Pay these first (older than 60 days)",bars(Object.keys(by).sort(function(a,b){return by[b]-by[a]}).map(function(id){return[name(id),by[id],"r",id]})))}
+function missing(){return sorted(S.entries.filter(function(e){return e.type==="P"&&e.miss}))}
 function mname(k){return new Date(k+"-01T00:00:00").toLocaleDateString(undefined,{month:"short",year:"numeric"})}
 function tbl(head,rows){if(!rows.length)return'<p class="mu">Nothing in this period.</p>';var tr=function(r,t){return"<tr>"+r.map(function(c,i){return"<"+t+">"+(i?(typeof c==="number"?f2(c):c):esc(c))+"</"+t+">"}).join("")+"</tr>"};return'<div class="scroll"><table>'+(head?tr(head,"th"):"")+rows.map(function(r){return tr(r,"td")}).join("")+"</table></div>"}
 function card(t,b){return'<div class="card"><b>'+t+"</b>"+b+"</div>"}
@@ -326,17 +367,23 @@ function totals(en,mo){var t={goods:0,open:0,paid:0,own:0,gap:0},g=cashBook().ga
   t.pl=t.I-t.goods-t.E-t.D;return t}
 function vRep(){
   var en=repRows(),mo=moneyRows(),t=totals(en,mo);
-  var tabs=R.s?[["sum","Summary"],["mon","Months"]]:[["sum","Summary"],["mon","Months"],["sel","Sellers"],["len","Lenders"],["exp","Expenses"]];
+  var tabs=R.s?[["sum","Summary"],["mon","Months"],["age","Dues by age"],["mis","Missing bills"]]:[["sum","Summary"],["mon","Months"],["sel","Sellers"],["age","Dues by age"],["mis","Missing bills"],["len","Lenders"],["exp","Expenses"]];
   if(!tabs.some(function(x){return x[0]===rv}))rv="sum";
-  var h='<div class="card"><div class="row">'+[1,3,6,12].map(function(n){return'<button class="sm'+(rn===n?"":" alt")+'" onclick="lastMonths('+n+')">'+n+"M</button>"}).join("")+'<input type="number" min="1" max="120" placeholder="N" aria-label="Last N months" style="width:72px;padding:6px" value="'+([1,3,6,12].indexOf(rn)<0&&rn?rn:"")+'" onchange="lastMonths(this.value)"></div>'
-  +'<div class="mu" style="margin-top:6px">'+R.from+" to "+R.to+'</div><details><summary class="ac">Custom dates or one seller</summary><div class="grid"><div><label>From</label><input type="date" value="'+R.from+'" onchange="R.from=this.value;rn=0;render()"></div><div><label>To</label><input type="date" value="'+R.to+'" onchange="R.to=this.value;rn=0;render()"></div></div><label>Seller</label><select onchange="R.s=this.value;render()"><option value="">All sellers</option>'+opts(R.s)+"</select></details>"+(R.s?'<b>'+esc(name(R.s))+"</b>":"")+"</div>"
-  +'<div class="row" style="margin-bottom:10px;overflow-x:auto;justify-content:flex-start">'+tabs.map(function(x){return'<button class="sm'+(rv===x[0]?"":" alt")+'" onclick="rv=\''+x[0]+'\';render()">'+x[1]+"</button>"}).join("")+"</div>";
+  var chip=function(on,fn,t){return'<button class="sm'+(on?"":" alt")+'" onclick="'+fn+'">'+t+'</button>'};
+  var h='<div class="chips">'+[["tm","This month"],["lm","Last month"],["3","3 months"],["6","6 months"],["12","1 year"],["fy","This FY"],["all","All"]].map(function(x){return chip(rk===x[0],"period(\'"+x[0]+"\')",x[1])}).join("")+'</div>'
+  +'<div class="card"><div class="mu">'+(rk==="all"?"All entries up to "+R.to:R.from+" to "+R.to)+'</div><details><summary class="ac">Custom dates or one seller</summary><div class="grid"><div><label>From</label><input type="date" value="'+R.from+'" onchange="R.from=this.value;rk=\'\';render()"></div><div><label>To</label><input type="date" value="'+R.to+'" onchange="R.to=this.value;rk=\'\';render()"></div></div><label>Seller</label><select onchange="R.s=this.value;render()"><option value="">All sellers</option>'+opts(R.s)+'</select></details>'+(R.s?'<b>'+esc(name(R.s))+'</b>':"")+'</div>'
+  +'<div class="chips">'+tabs.map(function(x){return chip(rv===x[0],"rv=\'"+x[0]+"\';render()",x[1])}).join("")+'</div>';
+  if(rv==="sum"){var o=prevTotals();h+='<div class="grid" style="margin-bottom:10px">'+(R.s?"":kpi("Sales",t.I,o.I))+kpi("Goods bought",t.goods,o.goods)+kpi("Paid to sellers",t.paid,o.paid)+(R.s?"":kpi("Expenses",t.E,o.E))+'</div>'}
+  if(rv==="age")h+=ageing();
+  if(rv==="mis"){var ml2=missing().filter(function(e){return!R.s||e.seller===R.s});h+='<p class="mu">All dates. Tap Edit to add the bill number once you get it.</p>'+(ml2.map(function(e){return rowHtml(e,null,true)}).join("")||'<p class="mu">No missing bills.</p>')}
   if(rv==="sum"){
     if(R.s)h+=card("Seller summary",tbl(null,[["Goods bought",t.goods],["Paid",t.paid],["Due now",due(R.s)]]));
     else h+='<div class="card"><div class="mu">'+(t.pl<0?"Loss":"Profit")+'</div><h2 style="margin:4px 0" class="'+(t.pl<0?"rd":"gr")+'">'+m(Math.abs(t.pl))+"</h2>"+tbl(null,[["Sales / income",t.I],["Goods bought",-t.goods],["Expenses",-t.E],["Donations",-t.D]])+'<div class="mu">Unsold stock is not counted.</div></div>'
     +card("Leakage check",tbl(null,[["Cash short (−) / extra (+)",t.gap],["Owner took out",t.W]]))
     +card("Money movement",tbl(null,[["Paid to sellers",t.paid],["Borrowed (cash received)",t.B],["Loans repaid",t.R],["Own money used or put in",t.C+t.own]]));
   }
+  if(rv==="sum"){h+=trend(en,mo);var sb={};en.forEach(function(e){if(e.type==="P"&&e.ref!=="Opening balance")sb[e.seller]=(sb[e.seller]||0)+e.amt});
+    if(!R.s)h+=card("Top sellers by goods bought",bars(Object.keys(sb).sort(function(a,b){return sb[b]-sb[a]}).slice(0,5).map(function(k){return[name(k),sb[k],"t",k]})))}
   if(rv==="mon"){
     var ks={};en.concat(mo).forEach(function(e){ks[e.date.slice(0,7)]=1});
     Object.keys(ks).sort().reverse().forEach(function(k){
@@ -349,10 +396,11 @@ function vRep(){
   var flow=function(label,list){var o=0,inc=0,dec=0;list.forEach(function(x){if(x.date<R.from)o+=x.v;else if(x.date<=R.to){if(x.v>0)inc+=x.v;else dec-=x.v}});return o||inc||dec?[label,o,inc,dec,o+inc-dec]:null};
   if(rv==="sel")h+=card("Seller balances",tbl(["Seller","Start","Goods","Paid","End"],S.sellers.map(function(x){return flow(x.name,S.entries.filter(function(e){return e.seller===x.id}).map(function(e){return{date:e.date,v:e.type==="P"?e.amt:-e.amt}}))}).filter(Boolean)));
   if(rv==="len")h+=card("Lender balances",tbl(["Lender","Start","Borrowed","Repaid","End"],S.lenders.map(function(l){return flow(l.name,ltx(l.id).map(function(x){return{date:x.date,v:x.amt}}))}).filter(Boolean)));
+  if(rv==="sel")h+=card("Who you owe most today",bars(S.sellers.filter(function(x){return due(x.id)>0}).sort(function(a,b){return due(b.id)-due(a.id)}).map(function(x){return[x.name,due(x.id),"r",x.id]})));
   if(rv==="exp"){
     var cs={},list=mo.filter(function(e){return e.kind==="E"||e.kind==="D"});
     list.forEach(function(e){var c=e.kind==="D"?"Donations":e.cat;cs[c]=(cs[c]||0)+e.amt});
-    h+=card("By category",tbl(["Category","Amount","Share"],Object.keys(cs).sort(function(a,b){return cs[b]-cs[a]}).map(function(c){return[c,cs[c],Math.round(cs[c]*100/(t.E+t.D))+"%"]})))
+    h+=card("Spending chart",bars(Object.keys(cs).sort(function(a,b){return cs[b]-cs[a]}).map(function(c){return[c,cs[c],"t"]})))+card("By category",tbl(["Category","Amount","Share"],Object.keys(cs).sort(function(a,b){return cs[b]-cs[a]}).map(function(c){return[c,cs[c],Math.round(cs[c]*100/(t.E+t.D))+"%"]})))
     +card("Each expense",tbl(["Date","Details","Amount"],list.slice().reverse().map(function(e){return[e.date,esc([e.kind==="D"?"Donation":e.cat,e.who,e.note].filter(Boolean).join(", ")),e.amt]})));
   }
   return h+'<button class="alt" onclick="exportCsv()">Export all entries for this period (CSV)</button>';
