@@ -69,6 +69,7 @@ applyTheme();matchMedia("(prefers-color-scheme: dark)").addEventListener("change
 </script>
 <div id="gate" style="position:fixed;inset:0;z-index:10;background:var(--bg);display:flex;flex-direction:column;justify-content:center;padding:30px"><h2>Kottaikarai Ledger</h2><div id="gm" class="mu">Connecting… (internet needed the first time)</div><button id="gl">Sign in with Google</button></div>
 <header><h1>Kottaikarai Footwears</h1><div id="sum"><small>Total due to all sellers</small><span id="tot">0.00</span><small id="loan"></small></div></header>
+<div id="upd" class="card" style="display:none;margin:8px" onclick="render()"><b class="ac">New changes from another device. Tap to refresh.</b><div class="mu">This clears anything you have typed but not saved.</div></div>
 <main id="app"></main>
 <nav id="nav"></nav>
 <div id="lock" style="display:none"><h2 id="lt">Kottaikarai Ledger</h2><div id="lm" class="mu" style="margin-bottom:10px"></div>
@@ -102,17 +103,23 @@ function bills(id){
 function over(s,b){return b.rem>0&&s.credit>0&&days(b.e.date)>s.credit}
 function overAmt(s){return bills(s.id).reduce(function(a,b){return a+(over(s,b)?b.rem:0)},0)}
 
+// never wipe typed text: update the history list, or offer a refresh
+function remote(){
+  if(!dirty){render();return}
+  if(tab==="hist"){fillHist();return}
+  document.getElementById("upd").style.display="block";
+}
 function render(){
-  dirty=false;
+  dirty=false;document.getElementById("upd").style.display="none";
   document.getElementById("sum").style.display=tab==="dash"?"":"none";
   document.getElementById("tot").textContent=m(S.sellers.reduce(function(a,s){return a+due(s.id)},0));
   var T=[["dash","<svg viewBox=\"0 0 24 24\"><path d=\"M3 11l9-8 9 8M5 10v10h14V10\"/></svg>Home"],["home","<svg viewBox=\"0 0 24 24\"><path d=\"M9 4a4 4 0 100 8 4 4 0 100-8M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 010 8M18 15c3 1 4 3 4 6\"/></svg>Sellers"],["money","<svg viewBox=\"0 0 24 24\"><path d=\"M4 7h15v13H4zM4 7l12-3v3M15 13h4\"/></svg>Money"],["hist","<svg viewBox=\"0 0 24 24\"><path d=\"M12 3a9 9 0 100 18 9 9 0 100-18M12 7v5l3 2\"/></svg>History"],["rep","<svg viewBox=\"0 0 24 24\"><path d=\"M4 20h16M6 17v-6M12 17V5M18 17V9\"/></svg>Reports"],["more","<svg viewBox=\"0 0 24 24\"><path d=\"M4 7h16M4 17h16M9 5v4M15 15v4\"/></svg>More"]];
-  document.getElementById("nav").innerHTML=T.map(function(t){return'<button class="'+((tab===t[0]||(["ledger","buy","pay","edit"].indexOf(tab)>-1&&t[0]==="home")||(tab==="lender"&&t[0]==="money"))?"on":"")+'" onclick="editId=null;mid=null;go(\''+t[0]+'\')">'+t[1]+"</button>"}).join("");
+  document.getElementById("nav").innerHTML=T.map(function(t){return'<button class="'+((tab===t[0]||(["ledger","buy","pay","edit"].indexOf(tab)>-1&&t[0]==="home")||(tab==="lender"&&t[0]==="money")||(tab==="plan"&&t[0]==="dash"))?"on":"")+'" onclick="editId=null;mid=null;go(\''+t[0]+'\')">'+t[1]+"</button>"}).join("");
   if(tab==="edit"&&!S.entries.some(function(e){return e.id===editId}))tab="home";
   var ow=S.lenders.reduce(function(a,l){return a+Math.max(owed(l.id),0)},0);
   document.getElementById("loan").textContent="Borrowed money to repay: "+m(ow);
-  var v={dash:vDash,money:vMoney,lender:vLender,home:vHome,buy:function(){return vForm("P")},pay:function(){return vForm("Y")},edit:function(){return vForm(S.entries.find(function(e){return e.id===editId}).type)},hist:vHist,rep:vRep,more:vMore,ledger:vLedger}[tab];
-  var PG={dash:"Home",home:"Sellers",buy:"Goods received",pay:"Payment to seller",money:"Money",hist:"History",rep:"Reports",more:"Settings and backup",ledger:"Seller ledger",lender:"Lender",edit:"Edit entry"};
+  var v={plan:vPlan,dash:vDash,money:vMoney,lender:vLender,home:vHome,buy:function(){return vForm("P")},pay:function(){return vForm("Y")},edit:function(){return vForm(S.entries.find(function(e){return e.id===editId}).type)},hist:vHist,rep:vRep,more:vMore,ledger:vLedger}[tab];
+  var PG={plan:"Payment planner",dash:"Home",home:"Sellers",buy:"Goods received",pay:"Payment to seller",money:"Money",hist:"History",rep:"Reports",more:"Settings and backup",ledger:"Seller ledger",lender:"Lender",edit:"Edit entry"};
   document.getElementById("app").innerHTML='<h2 class="pg">'+PG[tab]+"</h2>"+v();
   var at=document.querySelector&&document.querySelector(".tabs .on");if(at)at.parentNode.scrollLeft=at.offsetLeft-at.parentNode.offsetLeft-40;
   if(tab==="money")kindShow();
@@ -157,6 +164,7 @@ function vDash(){
   var box=function(l,v,cl){return'<div class="card kpi" style="margin:0"><span class="mu">'+l+'</span><b class="'+(cl||"")+'">'+m(v)+'</b></div>'};
   var h='<div class="grid" style="margin-bottom:12px">'+btn("quick(\'I\')","+ Sale")+btn("go(\'buy\')","+ Goods")+btn("go(\'pay\')","+ Payment")+btn("quick(\'E\')","+ Expense")+'</div>'
   +'<div class="card kpi"><span class="mu">Expected cash in business</span><b class="'+(c.cash<0?"rd":"gr")+'">'+m(c.cash)+'</b>'+(c.counted?"":'<span class="mu">Add a “Cash counted” entry in Money to set your starting cash.</span>')+'</div>'
+  +'<button class="alt" style="margin:0 0 12px" onclick="go(\'plan\')">Plan payments</button>'
   +'<h2 class="pg">Today</h2><div class="grid" style="margin-bottom:12px">'+box("Sales",x.I,"gr")+box("Goods received",x.goods)+box("Paid to sellers",x.paid)+box("Expenses",x.E)+'</div>'
   +'<h2 class="pg">Needs attention</h2>';
   if(od>0)h+='<div class="card" onclick="rv=\'age\';go(\'rep\')"><span class="mu">Overdue, past credit days</span><br><b class="rd">'+m(od)+'</b></div>';
@@ -166,6 +174,24 @@ function vDash(){
   if(top.length)h+=card("Pay these first (older than 60 days)",bars(top.map(function(id){return[name(id),old[id],"r",id]})));
   if(!(od>0||mc||top.length))h+='<p class="mu">Nothing needs attention.</p>';
   return h;
+}
+/* PAYMENT PLANNER: oldest unpaid bills first, across all sellers */
+var planAmt="";
+function planSplit(amount){
+  var l=[],left=amount,by={},order=[];
+  S.sellers.forEach(function(x){bills(x.id).forEach(function(b){if(b.rem>0)l.push({id:x.id,date:b.e.date,v:b.rem})})});
+  l.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0});
+  l.forEach(function(b){if(left<=0)return;var p=Math.min(b.v,left);left=+(left-p).toFixed(2);
+    if(!by[b.id]){by[b.id]={id:b.id,v:0,n:0,old:b.date};order.push(by[b.id])}by[b.id].v=+(by[b.id].v+p).toFixed(2);by[b.id].n++});
+  return{list:order,left:left};
+}
+function payPlanned(id,v){sel=id;go("pay",id);document.getElementById("f_a").value=v;hint()}
+function vPlan(){
+  var h='<div class="card"><label>Amount you can pay now</label><input type="number" inputmode="decimal" value="'+planAmt+'" onchange="planAmt=this.value;render()"><button>Show the split</button><p class="mu">Oldest unpaid bills are covered first.</p></div>';
+  if(!(planAmt>0))return h;
+  var r=planSplit(+planAmt);
+  h+=r.list.map(function(x){return'<div class="card"><div class="row"><b>'+esc(name(x.id))+'</b><b>'+m(x.v)+'</b></div><div class="mu">'+x.n+' bill(s), oldest '+x.old+' ('+days(x.old)+' days)</div><button class="alt" onclick="payPlanned(\''+x.id+'\','+x.v+')">Record this payment</button></div>'}).join("");
+  return h+(r.left>0?'<p class="mu">'+m(r.left)+' is left after clearing all bills.</p>':"");
 }
 /* SELLERS */
 function vAdd(){
@@ -271,6 +297,7 @@ function editSeller(id){
   var s=sl(id),n=prompt("Seller name",s.name);if(n===null)return;n=n.trim();if(!n)return;
   var p=prompt("Phone",s.phone||"");if(p===null)return;
   var c=prompt("Credit days (0 for none)",s.credit||0);if(c===null)return;
+  if(S.sellers.some(function(x){return x.id!==id&&x.name.trim().toLowerCase()===n.toLowerCase()})){alert("Another seller already has this name");return}
   s.name=n;s.phone=p.trim();s.credit=parseInt(c)||0;save();render();
 }
 function delSeller(id){if(S.entries.some(function(e){return e.seller===id})){alert("This seller has entries, so it cannot be deleted. Deleting them would change your cash and lender balances.");return}if(!confirm("Delete this seller?"))return;S.sellers=S.sellers.filter(function(s){return s.id!==id});save();goBack()}
@@ -607,7 +634,7 @@ onAuthStateChanged(auth,user=>{
     if(!ready())return;
     el('gate').style.display='none';
     try{localStorage.setItem(window.KEY,JSON.stringify(window.S))}catch(e){}
-    if(!window.dirty)window.render();
+    window.remote();
   },e=>{gate(e.message,false);setTimeout(()=>signOut(auth),4000)}));
 });
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
