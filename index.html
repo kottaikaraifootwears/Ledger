@@ -54,6 +54,10 @@ nav button.on:not(.alt){background:var(--ac)!important;color:#fff!important}
 html.dark nav button.on:not(.alt){color:#0b1a30!important}
 .chips{flex-wrap:wrap;overflow:visible}
 header h1{font-size:21px;margin:0}#sum{margin-top:8px}#sum #tot{display:block;font-size:30px;font-weight:700}
+.line{display:flex;gap:8px;align-items:center;margin-bottom:8px}.line select,.line input{flex:1;min-width:0;padding:9px}
+.tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--bd);margin-bottom:12px;scrollbar-width:none}
+.tabs button{width:auto;flex:none;margin:0;padding:10px 12px;font-size:14px;border-radius:0!important;border-bottom:3px solid transparent;background:transparent!important;color:var(--mu)!important}
+.tabs button.on{color:var(--ac)!important;border-bottom-color:var(--ac)}
 </style>
 </head>
 <body>
@@ -110,6 +114,7 @@ function render(){
   var v={money:vMoney,lender:vLender,home:vHome,buy:function(){return vForm("P")},pay:function(){return vForm("Y")},edit:function(){return vForm(S.entries.find(function(e){return e.id===editId}).type)},hist:vHist,rep:vRep,more:vMore,ledger:vLedger}[tab];
   var PG={home:"Sellers",buy:"Goods received",pay:"Payment to seller",money:"Money",hist:"History",rep:"Reports",more:"Settings and backup",ledger:"Seller ledger",lender:"Lender",edit:"Edit entry"};
   document.getElementById("app").innerHTML='<h2 class="pg">'+PG[tab]+"</h2>"+v();
+  var at=document.querySelector&&document.querySelector(".tabs .on");if(at)at.parentNode.scrollLeft=at.offsetLeft-at.parentNode.offsetLeft-40;
   if(tab==="money")kindShow();
   if(tab==="hist")fillHist();
   if(tab==="buy"||tab==="pay"||tab==="edit")hint();
@@ -359,6 +364,7 @@ function period(k){var d=new Date(),y=d.getFullYear(),mo=d.getMonth(),f=new Date
   else if(k==="fy")f=new Date(mo<3?y-1:y,3,1);
   rk=k;R.from=k==="all"?"2000-01-01":ymd(f);R.to=ymd(t);render()}
 // same length of time just before the chosen period
+function pickPeriod(k){if(k==="cu"){rk="cu";render()}else period(k)}
 function prevTotals(){var f=new Date(R.from+"T00:00:00"),n=Math.round((new Date(R.to+"T00:00:00")-f)/864e5)+1,
   to=new Date(f.getFullYear(),f.getMonth(),f.getDate()-1),from=new Date(f.getFullYear(),f.getMonth(),f.getDate()-n);
   var a=ymd(from),b=ymd(to),inr=function(e){return e.date>=a&&e.date<=b&&(!R.s||e.seller===R.s)};
@@ -399,10 +405,12 @@ function vRep(){
   var en=repRows(),mo=moneyRows(),t=totals(en,mo);
   var tabs=R.s?[["sum","Summary"],["mon","Months"],["age","Dues by age"],["mis","Missing bills"]]:[["sum","Summary"],["mon","Months"],["sel","Sellers"],["age","Dues by age"],["mis","Missing bills"],["len","Lenders"],["exp","Expenses"]];
   if(!tabs.some(function(x){return x[0]===rv}))rv="sum";
-  var chip=function(on,fn,t){return'<button class="sm'+(on?"":" alt")+'" onclick="'+fn+'">'+t+'</button>'};
-  var h='<div class="chips">'+[["tm","This month"],["lm","Last month"],["3","3 months"],["6","6 months"],["12","1 year"],["fy","This FY"],["all","All"]].map(function(x){return chip(rk===x[0],"period(\'"+x[0]+"\')",x[1])}).join("")+'</div>'
-  +'<div class="card"><div class="mu">'+(rk==="all"?"All entries up to "+R.to:R.from+" to "+R.to)+'</div><details><summary class="ac">Custom dates or one seller</summary><div class="grid"><div><label>From</label><input type="date" value="'+R.from+'" onchange="R.from=this.value;rk=\'\';render()"></div><div><label>To</label><input type="date" value="'+R.to+'" onchange="R.to=this.value;rk=\'\';render()"></div></div><label>Seller</label><select onchange="R.s=this.value;render()"><option value="">All sellers</option>'+opts(R.s)+'</select></details>'+(R.s?'<b>'+esc(name(R.s))+'</b>':"")+'</div>'
-  +'<div class="chips">'+tabs.map(function(x){return chip(rv===x[0],"rv=\'"+x[0]+"\';render()",x[1])}).join("")+'</div>';
+  var P=[["tm","This month"],["lm","Last month"],["3","3 months"],["6","6 months"],["12","1 year"],["fy","This FY"],["all","All time"],["cu","Custom dates"]];
+  var cur=rk||"cu";
+  var h='<div class="line"><select aria-label="Period" onchange="pickPeriod(this.value)">'+P.map(function(x){return'<option value="'+x[0]+'"'+(cur===x[0]?" selected":"")+'>'+x[1]+'</option>'}).join("")+'</select>'
+  +'<select aria-label="Seller" onchange="R.s=this.value;render()"><option value="">All sellers</option>'+opts(R.s)+'</select></div>'
+  +(cur==="cu"?'<div class="line"><input type="date" aria-label="From" value="'+R.from+'" onchange="R.from=this.value;render()"><span class="mu">to</span><input type="date" aria-label="To" value="'+R.to+'" onchange="R.to=this.value;render()"></div>':'<div class="mu" style="margin-bottom:8px">'+(cur==="all"?"All entries up to "+R.to:R.from+" to "+R.to)+'</div>')
+  +'<div class="tabs" role="tablist">'+tabs.map(function(x){return'<button role="tab" aria-selected="'+(rv===x[0])+'" class="'+(rv===x[0]?"on":"")+'" onclick="rv=\''+x[0]+'\';render()">'+x[1]+'</button>'}).join("")+'</div>';
   if(rv==="sum"){var o=prevTotals();h+='<div class="grid" style="margin-bottom:10px">'+(R.s?"":kpi("Sales",t.I,o.I))+kpi("Goods bought",t.goods,o.goods)+kpi("Paid to sellers",t.paid,o.paid)+(R.s?"":kpi("Expenses",t.E,o.E))+'</div>'}
   if(rv==="age")h+=ageing();
   if(rv==="mis"){var ml2=missing().filter(function(e){return!R.s||e.seller===R.s});h+='<p class="mu">All dates. Tap Edit to add the bill number once you get it.</p>'+(ml2.map(function(e){return rowHtml(e,null,true)}).join("")||'<p class="mu">No missing bills.</p>')}
