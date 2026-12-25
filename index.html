@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kottaikarai Ledger</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#1a73e8">
+<meta name="theme-color" content="#14294a">
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--tx:#1b1f24;--mu:#6b7280;--ac:#1a73e8;--rd:#d93025;--gr:#188038;--bd:#e3e5e8}
 @media(prefers-color-scheme:dark){:root{--bg:#14161a;--card:#1f2228;--tx:#eceff3;--mu:#9aa3af;--ac:#6ea8ff;--rd:#ff7b72;--gr:#5fd38d;--bd:#2d3139}}
@@ -32,16 +32,22 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;b
 .scroll{overflow-x:auto}
 #lock{position:fixed;inset:0;background:var(--bg);z-index:9;display:flex;flex-direction:column;justify-content:center;padding:30px}
 /* look */
-:root{--bg:#f3f5f4;--ac:#0f6b62;--tan:#b7773a;--bd:#e0e6e4}
-@media(prefers-color-scheme:dark){:root{--ac:#4cc3b5;--tan:#e0a366}}
-header{background:#0f5c55;border-bottom:4px solid var(--tan);border-radius:0 0 20px 20px}header h1{font-size:32px;font-variant-numeric:tabular-nums}
-.card{border-radius:16px;box-shadow:0 2px 8px rgba(15,70,64,.07)}
+:root{--bg:#f5f7fa;--ac:#1e4e8c;--tan:#64748b;--bd:#e2e8f0;--tx:#0f172a}
+@media(prefers-color-scheme:dark){:root{--bg:#0f172a;--card:#1e293b;--bd:#334155;--ac:#7fb0f0;--tan:#94a3b8;--tx:#e2e8f0}}
+header{background:#14294a}header h1{font-size:32px;font-variant-numeric:tabular-nums}
+.card{border-radius:16px;box-shadow:0 1px 3px rgba(15,23,42,.06)}
 button{border-radius:10px}button:not(.alt):not(.del){background:var(--ac)}nav button:not(.alt){background:transparent}
-@media(prefers-color-scheme:dark){button:not(.alt):not(.del){color:#06211e}}
+@media(prefers-color-scheme:dark){button:not(.alt):not(.del){color:#0b1a30}}
 nav button{line-height:1.3;font-size:11px}nav button i{display:block;font-style:normal;font-size:18px}nav button.on{color:var(--ac);font-weight:700}
 .chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;padding-bottom:2px}.chips button{border-radius:20px;white-space:nowrap}
 .kpi b{display:block;font-size:19px;margin:3px 0;font-variant-numeric:tabular-nums}
 .bar{height:8px;border-radius:4px;background:var(--ac);margin-top:3px;min-width:2px}.bar.t{background:var(--tan)}.bar.r{background:var(--rd)}
+nav button.on:not(.alt){background:var(--ac);color:#fff}
+nav{padding-left:4px;padding-right:4px}nav button{border-radius:10px!important;margin:4px 1px!important;padding:7px 0!important}
+nav button:not(.on){color:var(--mu)!important}
+@media(prefers-color-scheme:dark){nav button.on:not(.alt){color:#0b1a30}}
+nav svg{display:block;margin:0 auto 2px;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+h2.pg{font-size:18px;margin:2px 2px 10px}
 </style>
 </head>
 <body>
@@ -83,13 +89,14 @@ function overAmt(s){return bills(s.id).reduce(function(a,b){return a+(over(s,b)?
 function render(){
   dirty=false;
   document.getElementById("tot").textContent=m(S.sellers.reduce(function(a,s){return a+due(s.id)},0));
-  var T=[["home","<i>🏠</i>Home"],["buy","<i>📦</i>Goods"],["pay","<i>💸</i>Pay"],["money","<i>👛</i>Money"],["hist","<i>🕘</i>History"],["rep","<i>📊</i>Reports"],["more","<i>⚙️</i>More"]];
+  var T=[["home","<svg viewBox=\"0 0 24 24\"><path d=\"M3 11l9-8 9 8M5 10v10h14V10\"/></svg>Home"],["buy","<svg viewBox=\"0 0 24 24\"><path d=\"M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10\"/></svg>Goods"],["pay","<svg viewBox=\"0 0 24 24\"><path d=\"M3 6h18v12H3zM12 9a3 3 0 100 6 3 3 0 100-6\"/></svg>Pay"],["money","<svg viewBox=\"0 0 24 24\"><path d=\"M4 7h15v13H4zM4 7l12-3v3M15 13h4\"/></svg>Money"],["hist","<svg viewBox=\"0 0 24 24\"><path d=\"M12 3a9 9 0 100 18 9 9 0 100-18M12 7v5l3 2\"/></svg>History"],["rep","<svg viewBox=\"0 0 24 24\"><path d=\"M4 20h16M6 17v-6M12 17V5M18 17V9\"/></svg>Reports"],["more","<svg viewBox=\"0 0 24 24\"><path d=\"M4 7h16M4 17h16M9 5v4M15 15v4\"/></svg>More"]];
   document.getElementById("nav").innerHTML=T.map(function(t){return'<button class="'+((tab===t[0]||(tab==="ledger"&&t[0]==="home")||(tab==="lender"&&t[0]==="money"))?"on":"")+'" onclick="editId=null;mid=null;go(\''+t[0]+'\')">'+t[1]+"</button>"}).join("");
   if(tab==="edit"&&!S.entries.some(function(e){return e.id===editId}))tab="home";
   var ow=S.lenders.reduce(function(a,l){return a+Math.max(owed(l.id),0)},0);
   document.getElementById("loan").textContent="Borrowed money to repay: "+m(ow);
   var v={money:vMoney,lender:vLender,home:vHome,buy:function(){return vForm("P")},pay:function(){return vForm("Y")},edit:function(){return vForm(S.entries.find(function(e){return e.id===editId}).type)},hist:vHist,rep:vRep,more:vMore,ledger:vLedger}[tab];
-  document.getElementById("app").innerHTML=v();
+  var PG={home:"Home",buy:"Goods received",pay:"Payment to seller",money:"Money",hist:"History",rep:"Reports",more:"Settings and backup",ledger:"Seller ledger",lender:"Lender",edit:"Edit entry"};
+  document.getElementById("app").innerHTML='<h2 class="pg">'+PG[tab]+"</h2>"+v();
   if(tab==="money")kindShow();
   if(tab==="hist")fillHist();
   if(tab==="buy"||tab==="pay"||tab==="edit")hint();
@@ -348,9 +355,18 @@ function kpi(label,v,old){var c="";if(rk!=="all"&&old){var p=Math.round((v-old)*
 function bars(rows){if(!rows.length)return'<p class="mu">Nothing to show.</p>';var mx=Math.max.apply(null,rows.map(function(r){return Math.abs(r[1])}))||1;
   return rows.map(function(r){return'<div style="margin-top:9px"'+(r[3]?' onclick="go(\'ledger\',\''+r[3]+'\')"':"")+'><div class="row mu"><span>'+esc(r[0])+'</span><span>'+m(r[1])+'</span></div><div class="bar '+(r[2]||"")+'" style="width:'+Math.abs(r[1])*100/mx+'%"></div></div>'}).join("")}
 function trend(en,mo){var ks={};en.concat(mo).forEach(function(e){ks[e.date.slice(0,7)]=1});
-  var rows=[];Object.keys(ks).sort().slice(-12).forEach(function(k){var f=function(e){return e.date.slice(0,7)===k},x=totals(en.filter(f),mo.filter(f));
-    if(!R.s)rows.push([mname(k)+" sales",x.I]);rows.push([mname(k)+" goods",x.goods,"t"],[mname(k)+" paid",x.paid,"r"])});
-  return card("Month by month",bars(rows))}
+  var K=Object.keys(ks).sort().slice(-6);if(!K.length)return"";
+  var D=K.map(function(k){var f=function(e){return e.date.slice(0,7)===k},x=totals(en.filter(f),mo.filter(f));return[x.I,x.goods,x.paid]});
+  var N=["Sales","Goods bought","Paid to sellers"],C=["#16856b","#3b6fb6","#d08a2e"],mx=Math.max.apply(null,[1].concat(...D)),W=320/K.length,g="";
+  D.forEach(function(v,i){v.forEach(function(n,j){var hh=n*130/mx;g+='<rect x="'+(i*W+W*.14+j*W*.24)+'" y="'+(140-hh)+'" width="'+W*.22+'" height="'+hh+'" rx="2" fill="'+C[j]+'"><title>'+N[j]+" "+m(n)+'</title></rect>'});
+    g+='<text x="'+(i*W+W/2)+'" y="156" text-anchor="middle" font-size="10" fill="currentColor">'+mname(K[i])+'</text>'});
+  return card("Monthly graph",'<svg viewBox="0 0 320 162" style="width:100%;margin-top:8px"><path d="M0 140H320" stroke="currentColor" opacity=".25"/>'+g+'</svg><div class="mu">'+N.map(function(n,j){return'<span style="color:'+C[j]+'">●</span> '+n}).join(" &nbsp; ")+'</div><div class="mu">Highest bar: '+m(mx===1?0:mx)+'</div>')}
+function donut(title,rows){rows=rows.filter(function(r){return r[1]>0}).sort(function(a,b){return b[1]-a[1]});if(!rows.length)return"";
+  if(rows.length>5)rows=rows.slice(0,4).concat([["Others",rows.slice(4).reduce(function(a,r){return a+r[1]},0)]]);
+  var C=["#1e4e8c","#16856b","#d08a2e","#8b5cb8","#94a3b8"],t=rows.reduce(function(a,r){return a+r[1]},0),o=25,g="",l="";
+  rows.forEach(function(r,i){var p=r[1]*100/t;g+='<circle cx="21" cy="21" r="15.915" fill="none" stroke="'+C[i]+'" stroke-width="7" stroke-dasharray="'+p+" "+(100-p)+'" stroke-dashoffset="'+o+'"/>';o-=p;
+    l+='<div class="row mu"><span><span style="color:'+C[i]+'">●</span> '+esc(r[0])+'</span><span>'+Math.round(p)+'%</span></div>'});
+  return card(title,'<svg viewBox="0 0 42 42" style="display:block;width:170px;margin:8px auto">'+g+'</svg>'+l)}
 function pendingList(){var l=[];S.sellers.forEach(function(x){if(R.s&&x.id!==R.s)return;bills(x.id).forEach(function(b){if(b.rem>0)l.push({s:x,d:days(b.e.date),v:b.rem})})});return l}
 function ageing(){var l=pendingList(),B=[["0 to 30 days",0,30],["31 to 60 days",31,60],["61 to 90 days",61,90],["Over 90 days",91,1e9]];
   var by={};l.forEach(function(p){if(p.d>60)by[p.s.id]=(by[p.s.id]||0)+p.v});
@@ -396,11 +412,12 @@ function vRep(){
   var flow=function(label,list){var o=0,inc=0,dec=0;list.forEach(function(x){if(x.date<R.from)o+=x.v;else if(x.date<=R.to){if(x.v>0)inc+=x.v;else dec-=x.v}});return o||inc||dec?[label,o,inc,dec,o+inc-dec]:null};
   if(rv==="sel")h+=card("Seller balances",tbl(["Seller","Start","Goods","Paid","End"],S.sellers.map(function(x){return flow(x.name,S.entries.filter(function(e){return e.seller===x.id}).map(function(e){return{date:e.date,v:e.type==="P"?e.amt:-e.amt}}))}).filter(Boolean)));
   if(rv==="len")h+=card("Lender balances",tbl(["Lender","Start","Borrowed","Repaid","End"],S.lenders.map(function(l){return flow(l.name,ltx(l.id).map(function(x){return{date:x.date,v:x.amt}}))}).filter(Boolean)));
+  if(rv==="sel")h+=donut("Share of total dues",S.sellers.map(function(x){return[x.name,due(x.id)]}));
   if(rv==="sel")h+=card("Who you owe most today",bars(S.sellers.filter(function(x){return due(x.id)>0}).sort(function(a,b){return due(b.id)-due(a.id)}).map(function(x){return[x.name,due(x.id),"r",x.id]})));
   if(rv==="exp"){
     var cs={},list=mo.filter(function(e){return e.kind==="E"||e.kind==="D"});
     list.forEach(function(e){var c=e.kind==="D"?"Donations":e.cat;cs[c]=(cs[c]||0)+e.amt});
-    h+=card("Spending chart",bars(Object.keys(cs).sort(function(a,b){return cs[b]-cs[a]}).map(function(c){return[c,cs[c],"t"]})))+card("By category",tbl(["Category","Amount","Share"],Object.keys(cs).sort(function(a,b){return cs[b]-cs[a]}).map(function(c){return[c,cs[c],Math.round(cs[c]*100/(t.E+t.D))+"%"]})))
+    h+=donut("Where the money went",Object.keys(cs).map(function(c){return[c,cs[c]]}))+card("Spending chart",bars(Object.keys(cs).sort(function(a,b){return cs[b]-cs[a]}).map(function(c){return[c,cs[c],"t"]})))+card("By category",tbl(["Category","Amount","Share"],Object.keys(cs).sort(function(a,b){return cs[b]-cs[a]}).map(function(c){return[c,cs[c],Math.round(cs[c]*100/(t.E+t.D))+"%"]})))
     +card("Each expense",tbl(["Date","Details","Amount"],list.slice().reverse().map(function(e){return[e.date,esc([e.kind==="D"?"Donation":e.cat,e.who,e.note].filter(Boolean).join(", ")),e.amt]})));
   }
   return h+'<button class="alt" onclick="exportCsv()">Export all entries for this period (CSV)</button>';
@@ -413,8 +430,13 @@ function exportCsv(){
   out("ledger-report-"+today()+".csv",t,"text/csv");
 }
 function out(fn,text,mime){
-  try{var f=new File([text],fn,{type:mime});if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(function(){});return}}catch(e){}
-  try{var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=fn;document.body.appendChild(a);a.click();a.remove()}catch(e){alert("Export not supported here")}
+  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([text],{type:mime}));a.download=fn;document.body.appendChild(a);a.click();a.remove();
+}
+// phones do not allow .json files to be shared, so share a .txt copy
+function shareBackup(){
+  var f=new File([JSON.stringify(S)],"ledger-backup-"+today()+".txt",{type:"text/plain"});
+  if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f]}).catch(function(e){if(e.name!=="AbortError")alert("Could not share. Use Download backup instead.")});
+  else alert("Sharing is not supported here. Use Download backup instead.");
 }
 
 /* MORE: settings, PIN, backup */
@@ -424,8 +446,8 @@ function vMore(){
   +'<button onclick="changePw()">Change PIN</button><button class="alt" onclick="showLock()">Lock now</button>'
   +'<div class="mu" style="margin-top:6px">The app locks automatically after 1 minute in the background. The PIN only blocks access to the app screen; it does not encrypt your data.</div></div>'
   +'<div class="card"><b>Backup &amp; restore</b><p class="mu">Back up regularly. Uninstalling the app can erase its data.</p>'
-  +'<button onclick="out(\'ledger-backup-\'+today()+\'.json\',JSON.stringify(S),\'application/json\')">Save / share backup file</button>'
-  +'<label>Restore from backup file</label><input type="file" accept=".json,application/json" onchange="restoreFile(this)">'
+  +'<button onclick="out(\'ledger-backup-\'+today()+\'.json\',JSON.stringify(S),\'application/json\')">Download backup</button><button class="alt" onclick="shareBackup()">Share backup</button>'
+  +'<label>Restore from backup file</label><input type="file" accept=".json,.txt,application/json,text/plain" onchange="restoreFile(this)">'
   +'<label>Or backup as text</label><textarea id="bk" rows="4">'+esc(JSON.stringify(S))+'</textarea><button class="alt" onclick="restoreText()">Restore from text above</button></div>';
 }
 function applyBackup(txt){
